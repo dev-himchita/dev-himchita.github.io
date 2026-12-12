@@ -140,13 +140,13 @@ async function saveAll() {
     const sent = e.value;
     try {
       data = await call('save', token, e.r + 1, e.c + 1, e.old, sent);
-      const shown = data.values[e.r][e.c], now = pending.get(key);
+      const shown = data.values[e.r]?.[e.c] ?? '', now = pending.get(key);
       if (now && now.value !== sent) now.old = shown; else pending.delete(key);
       settle(key, shown);
     } catch (err) {
       if (/protected/i.test(err.message)) problem = 'Not saved: that cell is locked.';
       else if (/changed/i.test(err.message)) problem = 'Not saved: someone else changed that cell.';
-      else { problem = 'Not saved. Will retry.'; offline = true; break; }
+      else { problem = 'Not saved yet, retrying automatically. (' + err.message + ')'; offline = true; break; }
       pending.delete(key);
     }
   }
@@ -155,7 +155,7 @@ async function saveAll() {
   if (problem) say(problem, 'bad');
   else if (pending.size) unsaved();
   else say('✓ Saved at ' + time(), 'ok');
-  if (pending.size) later(offline ? 10000 : 1500);
+  if (pending.size) later(offline ? 3000 : 500);
   else if (problem) setTimeout(() => refresh(), 0);
 }
 
