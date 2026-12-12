@@ -45,7 +45,7 @@ footer{padding:16px;text-align:center;color:var(--mute);font:13px "IBM Plex Mono
 <footer>dev-himchita.github.io</footer>
 <script>
 // Paste your Apps Script web app URL (ends in /exec)
-const API = 'PASTE_WEB_APP_URL_HERE';
+const API = 'https://script.google.com/macros/s/AKfycbya5K6O6e03PpjhSHm_9OCeANTKTOBJgdBybjW3GLhkQ9kzvTwLig8KVuep-w-cXCaTQg/exec';
 let token = new URLSearchParams(location.search).get('id') || '', data, busy = false, version = 0, timer;
 const $ = id => document.getElementById(id);
 const say = m => $('status').textContent = m;
