@@ -26,6 +26,19 @@ td:focus{outline:2px solid var(--blue);outline-offset:-2px}
 #add{margin-top:14px;width:auto}
 footer{padding:16px;text-align:center;color:var(--mute);font:13px "IBM Plex Mono",monospace}
 [hidden]{display:none!important}
+#title{margin:0 0 10px;font:600 18px/1.3 Poppins,sans-serif}
+#bar{position:sticky;bottom:0;margin-top:10px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);display:flex;flex-wrap:wrap;gap:8px}
+#bar #status{width:100%;margin:0;font-weight:600}
+#bar button{flex:1;width:auto;margin:0;padding:12px 8px}
+#bar .alt{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+button:disabled{opacity:.45;cursor:default}
+#status.ok{color:#137a4c}#status.warn{color:#9a5b00}#status.bad{color:#b3261e}
+td.dirty{background:#fdf3e1}
+.live header{padding:14px 16px}.live header p,.live h1{display:none}
+.live main{padding:12px 8px 0}
+@media(max-width:600px){th,td{min-width:72px;max-width:150px;padding:8px;font-size:14px;line-height:1.35}th{font-size:12px}td:first-child,th:first-child{min-width:44px}.wrap{max-height:65vh;border-radius:12px}}
+th.pin,td.pin{position:sticky;z-index:1;background-clip:padding-box}
+td.pin{background:#fff}td.pin.dirty{background:#fdf3e1}th.pin{z-index:2}
 </style></head><body>
 <header><div>
 <a class="brand" href="/"><svg width="32" height="28" viewBox="0 0 32 28" aria-hidden="true"><path fill="#3d52df" d="M16 0 32 7 16 14 0 7z"/><path fill="#5b6be4" d="M7 13l9 4 9-4v10c-4 6-14 6-18 0z"/></svg>Dev Himchita</a>
@@ -37,71 +50,138 @@ footer{padding:16px;text-align:center;color:var(--mute);font:13px "IBM Plex Mono
   <label>Google Sheet link<input id="link" type="url" placeholder="Leave blank to use the last one"></label>
   <button id="go">Sync sheet</button>
 </div>
-<input id="share" readonly hidden aria-label="Share link">
-<div id="status" role="status"></div>
+<h2 id="title"></h2>
 <div class="wrap"><table id="grid"></table></div>
-<button id="add" hidden>Add row</button>
+<div id="bar">
+  <div id="status" role="status"></div>
+  <button id="save" hidden disabled>Save</button>
+  <button id="add" class="alt" hidden>Add row</button>
+  <button id="share" class="alt" hidden>Copy link</button>
+</div>
 </main>
 <footer>dev-himchita.github.io</footer>
 <script>
-// Paste your Apps Script web app URL (ends in /exec)
+// Your Apps Script web app URL
 const API = 'https://script.google.com/macros/s/AKfycbya5K6O6e03PpjhSHm_9OCeANTKTOBJgdBybjW3GLhkQ9kzvTwLig8KVuep-w-cXCaTQg/exec';
 let token = new URLSearchParams(location.search).get('id') || '', data, busy = false, version = 0, timer;
+const pending = new Map();
 const $ = id => document.getElementById(id);
-const say = m => $('status').textContent = m;
-const run = (fn, ok, ...args) =>
+const say = (m, kind = '') => { $('status').textContent = m; $('status').className = kind; };
+const time = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const call = (fn, ...args) =>
   fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }) })
     .then(r => r.json())
-    .then(r => { if (r.error) throw new Error(r.error); ok(r.data); })
-    .catch(e => { busy = false; say(e.message); if (fn === 'save') refresh(); });
+    .then(r => { if (r.error) throw new Error(r.error); return r.data; });
+const editing = () => document.activeElement && document.activeElement.isContentEditable;
+const mark = () => {
+  $('save').disabled = busy || !pending.size;
+  $('add').disabled = busy;
+};
+const unsaved = () => pending.size
+  ? say('● ' + pending.size + ' unsaved change(s). Tap Save.', 'warn')
+  : say('✓ All changes saved', 'ok');
 
 function render(d) {
   data = d;
-  const g = $('grid'); g.textContent = '';
-  d.values.forEach((row, r) => {
-    const tr = g.insertRow();
+  const g = $('grid'), box = g.parentElement, x = box.scrollLeft, y = box.scrollTop;
+  g.textContent = '';
+  // The first row with two or more filled cells is the column header.
+  const head = Math.max(0, d.values.findIndex(r => r.filter(Boolean).length > 1));
+  $('title').textContent = d.values.slice(0, head).flat().filter(Boolean).join(' · ');
+  const pins = /^(sl|s\.? ?no|#)/i.test(d.values[head][0]) ? 2 : 1;
+  d.values.slice(head).forEach((row, i) => {
+    const r = head + i, tr = g.insertRow();
     row.forEach((v, c) => {
-      const cell = document.createElement(r ? 'td' : 'th');
-      cell.textContent = v; tr.appendChild(cell);
-      if (!r || d.formulas[r][c]) return;
-      cell.contentEditable = true;
+      const cell = document.createElement(i ? 'td' : 'th'), key = r + ',' + c;
+      const edit = pending.get(key);
+      cell.textContent = edit ? edit.value : v;
+      if (edit) cell.classList.add('dirty');
+      tr.appendChild(cell);
+      if (!i || d.formulas[r][c]) return;
+      cell.contentEditable = !busy;
       cell.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); cell.blur(); } };
-      cell.onblur = () => {
-        const next = cell.innerText.replace(/\n$/, '');
-        if (next === v) return;
-        busy = true; version++; say('Saving…');
-        run('save', done, token, r + 1, c + 1, v, next);
+      cell.oninput = () => {
+        const value = cell.innerText.replace(/\n$/, '');
+        const old = pending.has(key) ? pending.get(key).old : v;
+        value === old ? pending.delete(key) : pending.set(key, { r, c, old, value });
+        cell.classList.toggle('dirty', pending.has(key));
+        unsaved(); mark();
       };
     });
   });
-  $('add').hidden = false;
+  [...g.rows].forEach(tr => {
+    let left = 0;
+    for (let c = 0; c < pins && c < tr.cells.length - 1; c++) {
+      tr.cells[c].classList.add('pin'); tr.cells[c].style.left = left + 'px';
+      left += tr.cells[c].offsetWidth;
+    }
+  });
+  box.scrollLeft = x; box.scrollTop = y;
+  $('save').hidden = $('add').hidden = $('share').hidden = false;
 }
-const editing = () => document.activeElement && document.activeElement.isContentEditable;
-function done(d) { busy = false; say('Saved'); if (!editing()) render(d); }
-function refresh() {
+
+async function saveAll() {
+  if (busy || !pending.size) return;
+  busy = true; version++; mark(); say('Saving…', 'warn');
+  render(data);
+  let problem = '';
+  for (const [key, e] of [...pending]) {
+    try {
+      data = await call('save', token, e.r + 1, e.c + 1, e.old, e.value);
+      pending.delete(key);
+    } catch (err) {
+      if (/protected/i.test(err.message)) { problem = 'Not saved: that cell is locked.'; pending.delete(key); }
+      else if (/changed/i.test(err.message)) { problem = 'Not saved: someone else changed that cell.'; pending.delete(key); }
+      else { problem = 'Not saved. Check your connection and tap Save again.'; break; }
+    }
+  }
+  busy = false; render(data); mark();
+  problem ? say(problem, 'bad') : say('✓ Saved at ' + time(), 'ok');
+}
+
+async function refresh(first) {
   if (!token || busy || editing()) return;
   const seen = version;
-  run('load', d => {
+  try {
+    const d = await call('load', token);
     if (seen !== version || editing()) return;
-    render(d); say('Synced ' + d.name + ' at ' + new Date().toLocaleTimeString());
-  }, token);
+    render(d); mark();
+    if (first) say('✓ Up to date at ' + time(), 'ok');
+  } catch (err) {
+    if (first) say('Could not load the sheet. Retrying…', 'bad');
+  }
 }
-function start() { clearInterval(timer); refresh(); timer = setInterval(refresh, 5000); }
 
-$('go').onclick = () => {
+function start() {
+  document.body.classList.add('live');
+  $('admin').hidden = true;
+  say('Loading…');
+  clearInterval(timer); refresh(true);
+  timer = setInterval(() => refresh(!data), 5000);
+}
+
+$('go').onclick = async () => {
   say('Connecting…');
-  run('connect', res => {
-    token = res.token; version++;
-    $('link').value = res.link; $('share').value = location.origin + location.pathname + '?id=' + res.token; $('share').hidden = false;
+  try {
+    const res = await call('connect', $('pw').value, $('link').value.trim());
+    token = res.token;
+    history.replaceState(null, '', '?id=' + token);
     start();
-  }, $('pw').value, $('link').value.trim());
+  } catch (err) { say(err.message, 'bad'); }
 };
-$('share').onclick = () => $('share').select();
-$('add').onclick = () => {
+$('save').onclick = saveAll;
+$('share').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); say('✓ Share link copied', 'ok'); }
+  catch (e) { say(location.href); }
+};
+$('add').onclick = async () => {
   const blank = data.values[0].map(() => '');
   blank[0] = 'New row';
-  busy = true; version++; say('Adding…');
-  run('addRow', done, token, blank);
+  busy = true; version++; mark(); say('Adding row…', 'warn');
+  try { data = await call('addRow', token, blank); busy = false; render(data); say('✓ Row added and saved', 'ok'); }
+  catch (err) { busy = false; say('Row not added.', 'bad'); }
+  mark();
 };
-if (token) { $('admin').hidden = true; start(); }
+window.onbeforeunload = e => { if (pending.size) e.preventDefault(); };
+if (token) start();
 </script></body></html>
