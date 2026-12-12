@@ -38,7 +38,8 @@ td.dirty{background:#fdf3e1}
 .live main{padding:12px 8px 0}
 @media(max-width:600px){th,td{min-width:72px;max-width:150px;padding:8px;font-size:14px;line-height:1.35}th{font-size:12px}td:first-child,th:first-child{min-width:44px}.wrap{max-height:65vh;border-radius:12px}}
 th.pin,td.pin{position:sticky;z-index:1;background-clip:padding-box}
-td.pin{background:#fff}td.pin.dirty{background:#fdf3e1}th.pin{z-index:2}
+td.pin{background:#fff}td.pin.dirty{background:#fdf3e1}th.pin{z-index:3}
+.wrap{position:relative;isolation:isolate;transform:translateZ(0)}table{border-collapse:separate;border-spacing:0}th{z-index:2}
 </style></head><body>
 <header><div>
 <a class="brand" href="/"><svg width="32" height="28" viewBox="0 0 32 28" aria-hidden="true"><path fill="#3d52df" d="M16 0 32 7 16 14 0 7z"/><path fill="#5b6be4" d="M7 13l9 4 9-4v10c-4 6-14 6-18 0z"/></svg>Dev Himchita</a>
@@ -63,7 +64,8 @@ td.pin{background:#fff}td.pin.dirty{background:#fdf3e1}th.pin{z-index:2}
 <script>
 // Your Apps Script web app URL
 const API = 'https://script.google.com/macros/s/AKfycbya5K6O6e03PpjhSHm_9OCeANTKTOBJgdBybjW3GLhkQ9kzvTwLig8KVuep-w-cXCaTQg/exec';
-let token = new URLSearchParams(location.search).get('id') || '', data, busy = false, version = 0, timer;
+let token = new URLSearchParams(location.search).get('id') || '', data, busy = false, version = 0, timer, auto;
+const later = ms => { clearTimeout(auto); auto = setTimeout(saveAll, ms); };
 const pending = new Map();
 const $ = id => document.getElementById(id);
 const say = (m, kind = '') => { $('status').textContent = m; $('status').className = kind; };
@@ -78,8 +80,15 @@ const mark = () => {
   $('add').disabled = busy;
 };
 const unsaved = () => pending.size
-  ? say('● ' + pending.size + ' unsaved change(s). Tap Save.', 'warn')
+  ? say('● ' + pending.size + ' unsaved change(s)…', 'warn')
   : say('✓ All changes saved', 'ok');
+// Cell updates after a save, without redrawing while someone is typing.
+const settle = (key, shown) => {
+  const cell = document.querySelector('[data-key="' + key + '"]');
+  if (!cell) return;
+  cell.dataset.v = shown;
+  cell.classList.toggle('dirty', pending.has(key));
+};
 
 function render(d) {
   data = d;
@@ -98,14 +107,16 @@ function render(d) {
       if (edit) cell.classList.add('dirty');
       tr.appendChild(cell);
       if (!i || d.formulas[r][c]) return;
-      cell.contentEditable = !busy;
+      cell.contentEditable = true;
+      cell.dataset.key = key; cell.dataset.v = v;
+      cell.onblur = () => { if (pending.size) later(300); };
       cell.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); cell.blur(); } };
       cell.oninput = () => {
         const value = cell.innerText.replace(/\n$/, '');
-        const old = pending.has(key) ? pending.get(key).old : v;
+        const old = pending.has(key) ? pending.get(key).old : cell.dataset.v;
         value === old ? pending.delete(key) : pending.set(key, { r, c, old, value });
         cell.classList.toggle('dirty', pending.has(key));
-        unsaved(); mark();
+        unsaved(); mark(); later(2500);
       };
     });
   });
@@ -121,22 +132,31 @@ function render(d) {
 }
 
 async function saveAll() {
+  clearTimeout(auto);
   if (busy || !pending.size) return;
   busy = true; version++; mark(); say('Saving…', 'warn');
-  render(data);
-  let problem = '';
+  let problem = '', offline = false;
   for (const [key, e] of [...pending]) {
+    const sent = e.value;
     try {
-      data = await call('save', token, e.r + 1, e.c + 1, e.old, e.value);
-      pending.delete(key);
+      data = await call('save', token, e.r + 1, e.c + 1, e.old, sent);
+      const shown = data.values[e.r][e.c], now = pending.get(key);
+      if (now && now.value !== sent) now.old = shown; else pending.delete(key);
+      settle(key, shown);
     } catch (err) {
-      if (/protected/i.test(err.message)) { problem = 'Not saved: that cell is locked.'; pending.delete(key); }
-      else if (/changed/i.test(err.message)) { problem = 'Not saved: someone else changed that cell.'; pending.delete(key); }
-      else { problem = 'Not saved. Check your connection and tap Save again.'; break; }
+      if (/protected/i.test(err.message)) problem = 'Not saved: that cell is locked.';
+      else if (/changed/i.test(err.message)) problem = 'Not saved: someone else changed that cell.';
+      else { problem = 'Not saved. Will retry.'; offline = true; break; }
+      pending.delete(key);
     }
   }
-  busy = false; render(data); mark();
-  problem ? say(problem, 'bad') : say('✓ Saved at ' + time(), 'ok');
+  busy = false; mark();
+  if (!editing()) render(data);
+  if (problem) say(problem, 'bad');
+  else if (pending.size) unsaved();
+  else say('✓ Saved at ' + time(), 'ok');
+  if (pending.size) later(offline ? 10000 : 1500);
+  else if (problem) setTimeout(() => refresh(), 0);
 }
 
 async function refresh(first) {
@@ -176,7 +196,7 @@ $('share').onclick = async () => {
 };
 $('add').onclick = async () => {
   const blank = data.values[0].map(() => '');
-  blank[0] = 'New row';
+  blank[blank.length > 1 ? 1 : 0] = 'New row';
   busy = true; version++; mark(); say('Adding row…', 'warn');
   try { data = await call('addRow', token, blank); busy = false; render(data); say('✓ Row added and saved', 'ok'); }
   catch (err) { busy = false; say('Row not added.', 'bad'); }
