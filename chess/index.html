@@ -132,10 +132,10 @@
   @media (max-width: 900px) {
     body { padding: 18px 10px; }
     header { margin: 0 4px 15px; }
-    .layout { grid-template-columns: 1fr; gap: 14px; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .board-wrap { padding: 7px; }
     .square .piece { font-size: clamp(28px, 10.5vw, 58px); }
-    .side { grid-template-columns: 1fr; }
+    .side { grid-template-columns: minmax(0, 1fr); }
     .moves { max-height: 190px; }
   }
 
@@ -208,6 +208,7 @@
   .player-side-label { display:none; }
   .player-clock { font-size:1.25rem; min-width:76px; }
   .board-action { font-size:1.4rem; min-width:96px; }
+  .board-wrap, .side, .side .card, .side .moves { min-width:0; }
   .side { gap:6px; }
   .side .card { background:none; border:0; box-shadow:none; padding:4px; }
   #status { margin:0; text-align:center; font-size:.95rem; }
@@ -240,12 +241,12 @@
   <section class="layout">
     <div class="board-wrap game-board-panel">
       <div class="player-strip">
-        <div class="player-meta"><span class="player-dot"></span><div><strong id="opponent-name">Computer</strong><small id="opponent-captured" aria-label="Pieces captured by opponent"></small></div></div>
+        <div class="player-meta"><div><strong id="opponent-name">Computer</strong><small id="opponent-captured" aria-label="Pieces captured by opponent"></small></div></div>
         <div class="player-clock-wrap"><span class="player-side-label" id="opponent-side-label">Black</span><time class="player-clock" id="opponent-clock">03:00</time></div>
       </div>
       <div id="board" class="board" role="grid" aria-label="Chess board"></div>
       <div class="player-strip">
-        <div class="player-meta"><span class="player-dot you-dot"></span><div><strong id="your-name">You</strong><small id="your-captured" aria-label="Pieces captured by you"></small></div></div>
+        <div class="player-meta"><div><strong id="your-name">You</strong><small id="your-captured" aria-label="Pieces captured by you"></small></div></div>
         <div class="player-clock-wrap"><span class="player-side-label" id="your-side-label">White</span><time class="player-clock" id="your-clock">03:00</time></div>
       </div>
       <div class="board-actions">
