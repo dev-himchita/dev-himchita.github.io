@@ -80,7 +80,7 @@
   .piece svg .glint { fill:var(--glint); stroke:var(--edge); stroke-width:2; }
   .piece svg .detail { fill:none; stroke:var(--trim); stroke-width:3.1; stroke-linecap:round; stroke-linejoin:round; }
   .piece svg .cut { fill:none; stroke:var(--edge); stroke-width:3.6; stroke-linecap:round; }
-  .moving-piece-ghost { position:fixed!important; z-index:10000!important; margin:0!important; pointer-events:none!important; filter:drop-shadow(0 8px 8px rgba(0,0,0,.38))!important; }
+  .moving-piece-ghost { position:fixed!important; z-index:10000!important; margin:0!important; pointer-events:none!important; filter:drop-shadow(0 3px 2px rgba(0,0,0,.34))!important; }
   .dragging-piece-ghost { position:fixed!important; z-index:10001!important; margin:0!important; pointer-events:none!important; transform:translate(-50%,-50%) scale(1.08); filter:drop-shadow(0 12px 12px rgba(0,0,0,.48))!important; }
   .square { touch-action:none; }
   .square:active { cursor:grabbing; }
@@ -176,6 +176,24 @@
   .player-clock.no-clock { min-width:72px; font-size:1rem; color:var(--muted); }
   @media (min-width:901px) { .side { position:sticky; top:16px; max-height:calc(100vh - 32px); overflow-y:auto; padding-right:3px; } }
 
+  .header-actions { display:flex; gap:8px; }
+  .scrim { position:fixed; inset:0; z-index:20; background:rgba(3,7,18,.6); opacity:0; pointer-events:none; transition:opacity .2s; }
+  .drawer { position:fixed; z-index:21; top:0; right:0; bottom:0; width:min(340px,88vw); overflow-y:auto; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); background:var(--panel); border-left:1px solid #3d4a5e; transform:translateX(100%); visibility:hidden; transition:transform .22s ease, visibility .22s; }
+  body.drawer-open { overflow:hidden; }
+  body.drawer-open .scrim { opacity:1; pointer-events:auto; }
+  body.drawer-open .drawer { transform:none; visibility:visible; }
+  .drawer .settings-heading { display:flex; justify-content:space-between; align-items:center; }
+  .drawer .settings-heading h2 { margin:0; font-size:1.3rem; }
+  #close-settings { width:44px; height:44px; border:0; border-radius:10px; background:var(--panel-2); color:var(--text); cursor:pointer; }
+  .drawer .setting-group { margin-bottom:20px; }
+  .drawer label { font-size:.9rem; color:var(--text); }
+  .drawer select { display:none; }
+  .choices { display:flex; flex-wrap:wrap; gap:6px; }
+  .choices button { flex:1 1 80px; min-height:44px; padding:8px; border:1px solid #56657a; border-radius:10px; background:transparent; color:var(--text); font:inherit; font-size:.86rem; cursor:pointer; }
+  .choices button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#111827; font-weight:750; }
+  .drawer .note { margin-top:18px; }
+  .board-action span { display:block; font-size:.75rem; color:var(--muted); }
+  @media (prefers-reduced-motion:reduce) { .drawer,.scrim { transition:none; } }
 </style>
 </head>
 <body>
@@ -185,7 +203,7 @@
       <h1>♟Chess</h1>
       <div class="subtitle">Play against the computer or another person</div>
     </div>
-    <button id="install-app" class="control primary" style="display:none;white-space:nowrap">Install app</button>
+    <div class="header-actions"><button id="open-settings" class="control" type="button" aria-controls="drawer" aria-expanded="false">⚙ Settings</button><button id="install-app" class="control primary" style="display:none;white-space:nowrap">Install app</button></div>
   </header>
   <section class="layout">
     <div class="board-wrap game-board-panel">
@@ -199,8 +217,8 @@
         <div class="player-clock-wrap"><span class="player-side-label" id="your-side-label">White</span><time class="player-clock" id="your-clock">03:00</time></div>
       </div>
       <div class="board-actions">
-        <button id="undo" class="board-action" title="Undo move" aria-label="Undo move">↶</button>
-        <button id="restart" class="board-action" title="Rematch" aria-label="Rematch">↻</button>
+        <button id="undo" class="board-action" title="Undo move" aria-label="Undo move">↶<span>Undo</span></button>
+        <button id="restart" class="board-action" title="Rematch" aria-label="Rematch">↻<span>Rematch</span></button>
       </div>
     </div>
     <aside class="side">
@@ -214,8 +232,17 @@
           <div class="button-row" id="promotion-options"></div>
         </div>
       </section>
-      <section class="card settings-card">
-        <div class="settings-heading"><span class="settings-kicker">GAME SETUP</span><h2>Settings</h2><p>Choose how you want to play.</p></div>
+      <section class="card">
+        <div class="move-heading"><h2>Move history</h2><span id="move-count">0 moves</span></div>
+        <div id="moves" class="moves"><div class="empty">Moves will appear here.</div></div>
+      </section>
+    </aside>
+  </section>
+</main>
+<div id="scrim" class="scrim"></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" inert>
+      <section class="settings-card">
+        <div class="settings-heading"><h2 id="drawer-title">Settings</h2><button id="close-settings" type="button" aria-label="Close settings">✕</button></div>
         <div class="setting-group">
           <label for="opponent">Opponent</label>
           <select id="opponent" class="game-select">
@@ -248,16 +275,10 @@
             <option value="hard">Hard</option>
           </select>
         </div>
-        <div class="settings-footer"><span>Changes start a fresh game.</span><button id="new-game-settings" type="button">New game</button></div>
-      </section>
-      <section class="card">
-        <div class="move-heading"><h2>Move history</h2><span id="move-count">0 moves</span></div>
-        <div id="moves" class="moves"><div class="empty">Moves will appear here.</div></div>
+        <div class="settings-footer"><span>Opponent, time or strength changes start a new game.</span><button id="new-game-settings" type="button">New game</button></div>
       </section>
       <p class="note">The computer uses an offline search engine. Choose Easy, Medium or Hard. All computer moves are checked against the same legal-move rules as your moves.</p>
-    </aside>
-  </section>
-</main>
+</aside>
 <script>
 (() => {
   "use strict";
@@ -459,26 +480,18 @@
     return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">${shape}${base}</svg>`;
   }
 
+  const arrivingSquares=new Set();
   function animatePieceBetween(from,to) {
-    const source=[...boardEl.children].find(el=>Number(el.dataset.square)===from);
-    const destination=[...boardEl.children].find(el=>Number(el.dataset.square)===to);
-    const piece=source?.querySelector(".piece");
-    if(!piece||!destination||!piece.animate) return;
-    const a=piece.getBoundingClientRect(), b=destination.getBoundingClientRect();
+    const square=n=>boardEl.querySelector(`[data-square="${n}"]`);
+    const source=square(from), destination=square(to), piece=source?.querySelector(".piece");
+    if(!piece||!destination||!piece.animate||matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const a=source.getBoundingClientRect(), b=destination.getBoundingClientRect(), w=a.width*.96, h=a.height*.96;
     const ghost=piece.cloneNode(true);
-    ghost.classList.add("moving-piece-ghost");
-    ghost.style.left=a.left+"px"; ghost.style.top=a.top+"px";
-    ghost.style.width=a.width+"px"; ghost.style.height=a.height+"px";
+    ghost.classList.add("moving-piece-ghost"); ghost.style.visibility="";
+    Object.assign(ghost.style,{left:a.left+(a.width-w)/2+"px",top:a.top+(a.height-h)/2-h*.01+"px",width:w+"px",height:h+"px"});
     document.body.appendChild(ghost);
-    const dx=(b.left+b.width/2)-(a.left+a.width/2), dy=(b.top+b.height/2)-(a.top+a.height/2);
-    const animation=ghost.animate([
-      {transform:"translate3d(0,0,0) scale(1)",offset:0},
-      {transform:`translate3d(${dx*.72}px,${dy*.72}px,0) scale(1.06)`,offset:.72},
-      {transform:`translate3d(${dx}px,${dy}px,0) scale(1)`,offset:1}
-    ],{duration:270,easing:"cubic-bezier(.18,.78,.22,1)",fill:"forwards"});
-    animation.onfinish=()=>ghost.remove();
-    animation.oncancel=()=>ghost.remove();
-    return {to,animation};
+    const animation=ghost.animate([{transform:"translate3d(0,0,0)"},{transform:`translate3d(${b.left-a.left}px,${b.top-a.top}px,0)`}],{duration:200,easing:"cubic-bezier(.25,.6,.3,1)",fill:"forwards"});
+    return {to,animation,ghost};
   }
   function animateMove(m) {
     const moving=[animatePieceBetween(m[0],m[1])].filter(Boolean);
@@ -492,9 +505,10 @@
   }
   function settleMoveAnimations(moving) {
     for(const item of moving) {
-      const arriving=[...boardEl.children].find(el=>Number(el.dataset.square)===item.to)?.querySelector(".piece");
-      if(arriving) arriving.style.visibility="hidden";
-      const reveal=()=>{ if(arriving) arriving.style.visibility=""; };
+      arrivingSquares.add(item.to);
+      const find=()=>boardEl.querySelector(`[data-square="${item.to}"] .piece`);
+      const arriving=find(); if(arriving) arriving.style.visibility="hidden";
+      const reveal=()=>{ arrivingSquares.delete(item.to); const p=find(); if(p) p.style.visibility=""; item.ghost.remove(); };
       item.animation.addEventListener("finish",reveal,{once:true});
       item.animation.addEventListener("cancel",reveal,{once:true});
     }
@@ -518,7 +532,7 @@
       if(lastMove&&(lastMove[0]===i||lastMove[1]===i)) btn.classList.add("last");
       btn.setAttribute("role","gridcell");
       btn.setAttribute("aria-label",squareName(i)+(p!=="."?", "+(side(p)===1?"white ":"black ")+pieceName(p):" empty")+(i===checkedKingSquare?", king in check":""));
-      if(p!==".") { const piece=document.createElement("span"); piece.className="piece "+(side(p)===1?"white":"black"); piece.innerHTML=pieceSVG(p); btn.appendChild(piece); }
+      if(p!==".") { const piece=document.createElement("span"); piece.className="piece "+(side(p)===1?"white":"black"); piece.innerHTML=pieceSVG(p); if(arrivingSquares.has(i)) piece.style.visibility="hidden"; btn.appendChild(piece); }
       if(i===checkedKingSquare) { const ring=document.createElement("span"); ring.className="check-ring"; btn.appendChild(ring); const badge=document.createElement("span"); badge.className="check-badge"; badge.textContent="!"; btn.appendChild(badge); }
       if(c===0) { const coord=document.createElement("span"); coord.className="coord rank"; coord.textContent=squareName(i)[1]; btn.appendChild(coord); }
       if(r===7) { const coord=document.createElement("span"); coord.className="coord file"; coord.textContent=squareName(i)[0]; btn.appendChild(coord); }
@@ -597,12 +611,13 @@
     renderClocks();
   }
   function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); renderClocks(); }
-  function playMove(m, source="human") {
+  function playMove(m, source="human", dragged=false) {
     if(!m||isEnded()) return;
     const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],captured:captured==="."?"":captured};
     updateClock();
     if(claimed) { render(); return; }
-    const movingAnimations=animateMove(m);
+    // A dragged piece is already on its square, so do not replay its slide.
+    const movingAnimations=dragged&&m[3]!=="castle"?[]:animateMove(m);
     states.push(applyMove(s,m)); moveRecords.push(label); lastMove=[m[0],m[1]];
     clockSnapshots.push({...clockRemaining}); clockLast=Date.now();
     selected=-1; pending=null; customMessage=""; render();
@@ -625,7 +640,7 @@
     if(to===from) { selected=from; customMessage=""; renderBoard(); renderStatus(); return; }
     const choices=currentLegal().filter(m=>m[0]===from&&m[1]===to);
     if(choices.length>1) { selected=from; pending=choices; customMessage=""; render(); return; }
-    if(choices.length===1) { playMove(choices[0]); return; }
+    if(choices.length===1) { playMove(choices[0],"human",true); return; }
     selected=from;
     customMessage="That is not a legal move. Drop the piece on a highlighted square.";
     renderBoard(); renderStatus();
@@ -885,6 +900,24 @@
         document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{});});
       } catch(err) { console.warn('Service worker registration failed:',err); }
     });
+  }
+})();
+
+;(()=>{
+  const drawer=document.getElementById("drawer"), opener=document.getElementById("open-settings");
+  const toggle=open=>{ document.body.classList.toggle("drawer-open",open); drawer.inert=!open; opener.setAttribute("aria-expanded",open); document.querySelector("main").inert=open; setTimeout(()=>(open?document.getElementById("close-settings"):opener).focus(),50); };
+  opener.addEventListener("click",()=>toggle(true));
+  for(const id of ["close-settings","scrim","new-game-settings"]) document.getElementById(id).addEventListener("click",()=>toggle(false));
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!drawer.inert) toggle(false); });
+  for(const select of drawer.querySelectorAll("select")) {
+    const row=document.createElement("div"); row.className="choices";
+    const sync=()=>[...row.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.value===select.value));
+    for(const o of select.options) {
+      const b=document.createElement("button"); b.type="button"; b.dataset.value=o.value; b.textContent=o.textContent;
+      b.addEventListener("click",()=>{ if(select.value===o.value) return; select.value=o.value; sync(); select.dispatchEvent(new Event("change")); });
+      row.appendChild(b);
+    }
+    select.after(row); sync();
   }
 })();
 </script>
