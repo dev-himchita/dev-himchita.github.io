@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#111827" />
 <meta name="description" content="Play chess against the computer or another person, with offline support." />
 <link rel="manifest" href="./manifest.webmanifest" />
-<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
-<link rel="apple-touch-icon" href="../icon-192.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/icon-192.png" />
 
 <title>Chess</title>
 <style>
@@ -138,38 +138,107 @@
     .side { grid-template-columns: 1fr; }
     .moves { max-height: 190px; }
   }
+ 
+  /* Lichess-inspired mobile game layout; original board and SVG piece artwork retained. */
+  body { padding:0; min-height:100vh; background:#11110f; }
+  .app.lichess-app { width:min(760px,100%); margin:0 auto; padding:0 0 28px; }
+  .app-header { min-height:58px; padding:10px 16px; margin:0; background:#1c1b18; border-bottom:1px solid #302f2a; }
+  .app-header h1 { font-size:1.15rem; letter-spacing:0; }
+  .app-header .subtitle { font-size:.72rem; margin-top:1px; }
+  .lichess-layout { display:block; }
+  .game-column { width:100%; }
+  .player-bar { min-height:76px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; background:#11110f; }
+  .player-ident { display:flex; align-items:center; gap:11px; min-width:0; }
+  .player-ident strong { display:block; font-size:1rem; font-weight:500; }
+  .player-ident small { display:block; min-height:17px; color:#a6a49f; font-size:.76rem; letter-spacing:.02em; }
+  .online-dot { flex:0 0 11px; width:11px; height:11px; border:2px solid #777; border-radius:50%; }
+  .active-dot { background:#6eaa2c; border-color:#6eaa2c; }
+  .clock { min-width:112px; padding:8px 12px; text-align:center; background:#24231f; color:#eee; font-size:clamp(2rem,8vw,3rem); line-height:1.15; font-variant-numeric:tabular-nums; border-radius:2px; }
+  .clock.running { background:#496b22; }
+  .clock.low-time { background:#8c302b; }
+  .board-wrap { padding:0; margin:0; background:transparent; border:0; border-radius:0; box-shadow:none; }
+  .board { border-radius:0; }
+  .square .piece { width:98%; height:98%; }
+  .coord { font-size:clamp(8px,1.6vw,12px); }
+  .game-actions { display:flex; align-items:center; justify-content:space-around; gap:8px; padding:10px 14px; background:#11110f; }
+  .icon-action { width:54px; height:48px; border:0; border-radius:9px; background:transparent; color:#aaa9a4; font-size:2rem; cursor:pointer; }
+  .icon-action:active { background:#292824; color:#fff; }
+  .icon-action:disabled { opacity:.3; cursor:not-allowed; }
+  #claim-draw { display:none; }
+  .game-feedback { display:flex; flex-direction:column; gap:5px; padding:8px 16px 16px; color:#aaa9a4; }
+  #status { color:#e8e7e2; font-size:.95rem; font-weight:700; }
+  #message { min-height:0; margin:0; font-size:.82rem; }
+  .move-card { margin:0 12px 14px; }
+  .side { padding:0 12px; gap:12px; }
+  .card { background:#1d1c19; border:1px solid #302f2a; border-radius:12px; box-shadow:none; padding:14px; }
+  .status-label { color:#96948e; }
+  .settings-card label { margin-top:12px; }
+  .game-select { background:#292824; border-color:#48463f; }
+  .button-row { gap:8px; }
+  .control.primary { background:#5e9225; border-color:#5e9225; }
+  .control.primary:hover { background:#6da62a; }
+  .result-card p { color:#d0cec8; }
+  .result-card #new-opponent { width:100%; }
+  .moves { min-height:40px; max-height:190px; }
+  .move-pair { grid-template-columns:28px 1fr 1fr; }
+  .note { padding:0 4px 18px; }
+  @media (min-width:900px) {
+    .app.lichess-app { width:min(1120px,100%); padding:16px; }
+    .lichess-layout { display:grid; grid-template-columns:minmax(360px,680px) minmax(240px,1fr); gap:20px; align-items:start; }
+    .app-header { border:0; border-radius:12px; margin-bottom:14px; }
+    .side { padding:0; }
+    .player-bar { border-radius:8px; }
+  }
+  @media (max-width:480px) {
+    .app-header { min-height:48px; padding:8px 13px; }
+    .player-bar { min-height:66px; padding:8px 13px; }
+    .clock { min-width:100px; font-size:2.45rem; padding:5px 9px; }
+    .game-actions { padding:7px 10px; }
+    .icon-action { width:48px; height:44px; font-size:1.8rem; }
+    .game-feedback { padding:6px 14px 13px; }
+  }
+
 </style>
 </head>
 <body>
-<main class="app">
-  <header>
-    <div>
-      <h1>♟Chess</h1>
-      <div class="subtitle">Play against the computer or another person</div>
-    </div>
-    <button id="install-app" class="control primary" style="display:none;white-space:nowrap">Install app</button>
+<main class="app lichess-app">
+  <header class="app-header">
+    <div><h1>♟ Chess</h1><div class="subtitle">Casual · Blitz · 3+0</div></div>
+    <button id="install-app" class="control primary install-button" style="display:none">Install app</button>
   </header>
-  <section class="layout">
-    <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="Chess board"></div></div>
-    <aside class="side">
-      <section class="card" aria-live="polite">
-        <div class="status-label">Game status</div>
-        <div id="status">White to move</div>
-        <div id="message">Click a piece and destination, or drag a piece onto a square.</div>
-        <button id="claim-draw" class="control" style="display:none;margin-top:10px">Claim draw</button>
-        <div id="promotion" class="promotion">
-          <p>Choose a piece for promotion:</p>
-          <div class="button-row" id="promotion-options"></div>
-        </div>
+  <section class="layout lichess-layout">
+    <div class="game-column">
+      <div class="player-bar top-player">
+        <div class="player-ident"><span class="online-dot"></span><div><strong id="top-player-name">Computer</strong><small id="top-captured"></small></div></div>
+        <div class="clock" id="top-clock">03:00</div>
+      </div>
+      <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="Chess board"></div></div>
+      <div class="player-bar bottom-player">
+        <div class="player-ident"><span class="online-dot active-dot"></span><div><strong id="bottom-player-name">You</strong><small id="bottom-captured"></small></div></div>
+        <div class="clock" id="bottom-clock">03:00</div>
+      </div>
+      <nav class="game-actions" aria-label="Game controls">
+        <button id="undo" class="icon-action" title="Undo move" aria-label="Undo move">↶</button>
+        <button id="claim-draw" class="icon-action" title="Claim draw" aria-label="Claim draw">½</button>
+        <button id="resign" class="icon-action" title="Resign" aria-label="Resign">⚑</button>
+        <button id="restart" class="icon-action" title="Rematch / new game" aria-label="Rematch or new game">☰</button>
+      </nav>
+      <div class="game-feedback" aria-live="polite"><strong id="status">White to move</strong><span id="message">Select a piece, then its destination.</span></div>
+      <section class="card move-card">
+        <div class="move-heading"><h2>Moves</h2><span id="move-count">0 moves</span></div>
+        <div id="moves" class="moves"><div class="empty">Moves will appear here.</div></div>
       </section>
+    </div>
+    <aside class="side">
       <section class="card settings-card">
+        <div class="status-label">Game settings</div>
         <label for="opponent">Opponent</label>
         <select id="opponent" class="game-select">
-          <option value="computer" selected>Computer (random colour on rematch)</option>
-          <option value="human">Two players (same device)</option>
+          <option value="computer" selected>Computer</option>
+          <option value="human">Two players · same device</option>
         </select>
         <div id="orientation-setting" style="display:none">
-          <label for="board-orientation">Board orientation (two players)</label>
+          <label for="board-orientation">Board orientation</label>
           <select id="board-orientation" class="game-select">
             <option value="auto" selected>Rotate after every move</option>
             <option value="fixed">Keep board fixed</option>
@@ -177,20 +246,12 @@
         </div>
         <label for="difficulty">Computer strength</label>
         <select id="difficulty" class="game-select">
-          <option value="easy">Easy</option>
-          <option value="medium" selected>Medium</option>
-          <option value="hard">Hard</option>
+          <option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option>
         </select>
-        <div class="button-row" style="margin-top:12px">
-          <button id="undo" class="control">↶ Undo</button>
-          <button id="restart" class="control primary">↻ Rematch</button>
-        </div>
+        <div id="promotion" class="promotion"><p>Choose a piece for promotion:</p><div class="button-row" id="promotion-options"></div></div>
       </section>
-      <section class="card">
-        <div class="move-heading"><h2>Move history</h2><span id="move-count">0 moves</span></div>
-        <div id="moves" class="moves"><div class="empty">Moves will appear here.</div></div>
-      </section>
-      <p class="note">The computer uses an offline search engine. Choose Easy, Medium or Hard. All computer moves are checked against the same legal-move rules as your moves.</p>
+      <section class="card result-card"><div class="status-label">Game result</div><p id="result-summary">The game is in progress.</p><button id="new-opponent" class="control primary">New opponent</button></section>
+      <p class="note">Play against the offline computer or pass-and-play with another person. Your chess pieces and board are unchanged.</p>
     </aside>
   </section>
 </main>
@@ -311,11 +372,13 @@
     return {done:false,text:(s.t===1?"White":"Black")+" to move"+(check?" · Check":""),claim:repeats>=3?"threefold repetition":s.half>=100?"50-move rule":""};
   }
 
+  const topNameEl=document.getElementById("top-player-name"), bottomNameEl=document.getElementById("bottom-player-name"), topClockEl=document.getElementById("top-clock"), bottomClockEl=document.getElementById("bottom-clock"), topCapturedEl=document.getElementById("top-captured"), bottomCapturedEl=document.getElementById("bottom-captured");
   const boardEl=document.getElementById("board"), statusEl=document.getElementById("status"), messageEl=document.getElementById("message"), movesEl=document.getElementById("moves"), countEl=document.getElementById("move-count"), undoBtn=document.getElementById("undo"), restartBtn=document.getElementById("restart"), claimBtn=document.getElementById("claim-draw"), promotionEl=document.getElementById("promotion"), promotionOptions=document.getElementById("promotion-options");
   const start=parseFen(START_FEN);
   const opponentEl=document.getElementById("opponent"), difficultyEl=document.getElementById("difficulty"), orientationEl=document.getElementById("board-orientation"), orientationSettingEl=document.getElementById("orientation-setting");
   let states=[start], moveRecords=[], selected=-1, pending=null, claimed="", customMessage="", lastMove=null, computerThinking=false, computerTimer=null;
   let dragState=null, suppressClickUntil=0;
+  let clockRemaining={1:180,-1:180}, clockLast=Date.now(), clockStarted=false, clockStopped=false;
   let playerColor=1; // White initially; Rematch randomises the player's colour.
   const current=()=>states[states.length-1];
   const currentLegal=()=>legal(current());
@@ -466,10 +529,34 @@
     }
     const cancel=document.createElement("button"); cancel.type="button"; cancel.className="cancel"; cancel.textContent="Cancel"; cancel.addEventListener("click",()=>{pending=null;render();}); promotionOptions.appendChild(cancel);
   }
-  function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); }
+  function renderPlayers() {
+    const topSide=computerEnabled()?-playerColor:-1, bottomSide=computerEnabled()?playerColor:1;
+    topNameEl.textContent=computerEnabled()?(topSide===1?"You":"Computer"):(topSide===1?"White":"Black");
+    bottomNameEl.textContent=computerEnabled()?(bottomSide===1?"You":"Computer"):(bottomSide===1?"White":"Black");
+    const capturedBy={1:[], "-1":[]};
+    for(const rec of moveRecords) if(rec.captured) capturedBy[rec.side].push(rec.captured);
+    const material={p:1,n:3,b:3,r:5,q:9,k:0};
+    const score=side=>capturedBy[side].reduce((n,p)=>n+material[p.toLowerCase()],0);
+    const display=(owner,el)=>{ const pieces=capturedBy[owner]; el.innerHTML=pieces.map(p=>'<span class="piece '+(side(p)===1?'white':'black')+'" style="display:inline-grid;width:17px;height:17px;vertical-align:middle">'+pieceSVG(p)+'</span>').join('')+(score(owner)>score(-owner)?' +'+(score(owner)-score(-owner)):''); };
+    display(topSide,topCapturedEl); display(bottomSide,bottomCapturedEl);
+    topClockEl.textContent=formatClock(clockRemaining[topSide]); bottomClockEl.textContent=formatClock(clockRemaining[bottomSide]);
+    topClockEl.classList.toggle("running",clockStarted&&!clockStopped&&current().t===topSide&&!isEnded());
+    bottomClockEl.classList.toggle("running",clockStarted&&!clockStopped&&current().t===bottomSide&&!isEnded());
+    topClockEl.classList.toggle("low-time",clockRemaining[topSide]<30); bottomClockEl.classList.toggle("low-time",clockRemaining[bottomSide]<30);
+    document.getElementById("result-summary").textContent=claimed||gameStatus(states).text;
+  }
+  function formatClock(seconds) { const n=Math.max(0,Math.ceil(seconds)); return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); }
+  function tickClock() {
+    if(!clockStarted||clockStopped||isEnded()) return;
+    const now=Date.now(), elapsed=(now-clockLast)/1000; clockRemaining[current().t]=Math.max(0,clockRemaining[current().t]-elapsed); clockLast=now;
+    if(clockRemaining[current().t]<=0) { clockStopped=true; claimed=(current().t===1?"White":"Black")+" lost on time."; }
+  }
+  setInterval(()=>{ if(clockStarted&&!clockStopped&&!isEnded()){ tickClock(); renderPlayers(); if(clockRemaining[current().t]<=0) renderStatus(); } },250);
+  function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); }
   function playMove(m, source="human") {
     if(!m||isEnded()) return;
-    const s=current(), notation=san(s,m), label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1]};
+    const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],captured:captured==="."?"":captured};
+    tickClock(); clockStarted=true; clockLast=Date.now();
     animateMove(m);
     states.push(applyMove(s,m)); moveRecords.push(label); lastMove=[m[0],m[1]];
     selected=-1; pending=null; customMessage=""; render();
@@ -559,10 +646,12 @@
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     if(computerEnabled()&&randomiseColour) playerColor=Math.random()<0.5?1:-1;
     else if(!computerEnabled()) playerColor=1;
-    states=[start]; moveRecords=[]; selected=-1; pending=null; claimed=""; customMessage=""; lastMove=null; computerThinking=false; render();
+    states=[start]; moveRecords=[]; selected=-1; pending=null; claimed=""; customMessage=""; lastMove=null; computerThinking=false; clockRemaining={1:180,-1:180}; clockStarted=false; clockStopped=false; clockLast=Date.now(); render();
     if(computerEnabled()&&computerTurn()) scheduleComputerMove();
   }
   restartBtn.addEventListener("click",()=>startRematch(true));
+  document.getElementById("new-opponent").addEventListener("click",()=>startRematch(true));
+  document.getElementById("resign").addEventListener("click",()=>{ if(!isEnded()){ claimed=(current().t===1?"White":"Black")+" resigned."; clockStopped=true; selected=-1; pending=null; render(); } });
   opponentEl.addEventListener("change",()=>startRematch(true));
   orientationEl.addEventListener("change",()=>renderBoard());
   claimBtn.addEventListener("click",()=>{
