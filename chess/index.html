@@ -478,13 +478,25 @@
     ],{duration:270,easing:"cubic-bezier(.18,.78,.22,1)",fill:"forwards"});
     animation.onfinish=()=>ghost.remove();
     animation.oncancel=()=>ghost.remove();
+    return {to,animation};
   }
   function animateMove(m) {
-    animatePieceBetween(m[0],m[1]);
+    const moving=[animatePieceBetween(m[0],m[1])].filter(Boolean);
     if(m[3]==="castle") {
       const rookFrom=m[1]>m[0]?m[0]+3:m[0]-4;
       const rookTo=m[1]>m[0]?m[0]+1:m[0]-1;
-      animatePieceBetween(rookFrom,rookTo);
+      const rook=animatePieceBetween(rookFrom,rookTo);
+      if(rook) moving.push(rook);
+    }
+    return moving;
+  }
+  function settleMoveAnimations(moving) {
+    for(const item of moving) {
+      const arriving=[...boardEl.children].find(el=>Number(el.dataset.square)===item.to)?.querySelector(".piece");
+      if(arriving) arriving.style.visibility="hidden";
+      const reveal=()=>{ if(arriving) arriving.style.visibility=""; };
+      item.animation.addEventListener("finish",reveal,{once:true});
+      item.animation.addEventListener("cancel",reveal,{once:true});
     }
   }
 
@@ -590,10 +602,11 @@
     const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],captured:captured==="."?"":captured};
     updateClock();
     if(claimed) { render(); return; }
-    animateMove(m);
+    const movingAnimations=animateMove(m);
     states.push(applyMove(s,m)); moveRecords.push(label); lastMove=[m[0],m[1]];
     clockSnapshots.push({...clockRemaining}); clockLast=Date.now();
     selected=-1; pending=null; customMessage=""; render();
+    settleMoveAnimations(movingAnimations);
     if(source==="human"&&computerEnabled()&&computerTurn()&&!isEnded()) scheduleComputerMove();
   }
   function handleSquare(i) {
