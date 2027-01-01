@@ -138,139 +138,73 @@
     .side { grid-template-columns: 1fr; }
     .moves { max-height: 190px; }
   }
- 
-  /* Lichess-inspired mobile game layout; original board and SVG piece artwork retained. */
-  body { padding:0; min-height:100vh; background:#11110f; }
-  .app.lichess-app { width:min(760px,100%); margin:0 auto; padding:0 0 28px; }
-  .app-header { min-height:58px; padding:10px 16px; margin:0; background:#1c1b18; border-bottom:1px solid #302f2a; }
-  .app-header h1 { font-size:1.15rem; letter-spacing:0; }
-  .app-header .subtitle { font-size:.72rem; margin-top:1px; }
-  .lichess-layout { display:block; }
-  .game-column { width:100%; }
-  .player-bar { min-height:76px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; background:#11110f; }
-  .player-ident { display:flex; align-items:center; gap:11px; min-width:0; }
-  .player-ident strong { display:block; font-size:1rem; font-weight:500; }
-  .player-ident small { display:block; min-height:17px; color:#a6a49f; font-size:.76rem; letter-spacing:.02em; }
-  .online-dot { flex:0 0 11px; width:11px; height:11px; border:2px solid #777; border-radius:50%; }
-  .active-dot { background:#6eaa2c; border-color:#6eaa2c; }
-  .clock { min-width:112px; padding:8px 12px; text-align:center; background:#24231f; color:#eee; font-size:clamp(2rem,8vw,3rem); line-height:1.15; font-variant-numeric:tabular-nums; border-radius:2px; }
-  .clock.running { background:#496b22; }
-  .clock.low-time { background:#8c302b; }
-  /* Give the board wrapper a definite square size on mobile. Without an
-     explicit height, some Android WebViews collapse the grid's row tracks. */
-  .board-wrap {
-    display:block;
-    position:static;
-    width:100%;
-    height:auto;
-    aspect-ratio:auto;
-    min-height:0;
-    padding:0;
-    margin:0;
-    background:transparent;
-    border:0;
-    border-radius:0;
-    box-shadow:none;
-  }
-  /* Keep the board in normal document flow. Its own aspect ratio gives it
-     a reliable square height in mobile browsers and installed Android PWAs. */
-  .board {
-    display:grid;
-    position:relative;
-    inset:auto;
-    width:100%;
-    height:auto;
-    aspect-ratio:1 / 1;
-    grid-template-columns:repeat(8,minmax(0,1fr));
-    grid-template-rows:repeat(8,minmax(0,1fr));
-    grid-auto-rows:minmax(0,1fr);
-    border-radius:0;
-    overflow:hidden;
-  }
-  .board > .square { min-width:0; min-height:0; width:100%; height:100%; }
-  .board > .square.light { background:#f0d9b5; }
-  .board > .square.dark { background:#b58863; }
-  .square .piece { width:98%; height:98%; }
-  .coord { font-size:clamp(8px,1.6vw,12px); }
-  .game-actions { display:flex; align-items:center; justify-content:space-around; gap:8px; padding:10px 14px; background:#11110f; }
-  .icon-action { width:54px; height:48px; border:0; border-radius:9px; background:transparent; color:#aaa9a4; font-size:2rem; cursor:pointer; }
-  .icon-action:active { background:#292824; color:#fff; }
-  .icon-action:disabled { opacity:.3; cursor:not-allowed; }
-  #claim-draw { display:none; }
-  .game-feedback { display:flex; flex-direction:column; gap:5px; padding:8px 16px 16px; color:#aaa9a4; }
-  #status { color:#e8e7e2; font-size:.95rem; font-weight:700; }
-  #message { min-height:0; margin:0; font-size:.82rem; }
-  .move-card { margin:0 12px 14px; }
-  .side { padding:0 12px; gap:12px; }
-  .card { background:#1d1c19; border:1px solid #302f2a; border-radius:12px; box-shadow:none; padding:14px; }
-  .status-label { color:#96948e; }
-  .settings-card label { margin-top:12px; }
-  .game-select { background:#292824; border-color:#48463f; }
-  .button-row { gap:8px; }
-  .control.primary { background:#5e9225; border-color:#5e9225; }
-  .control.primary:hover { background:#6da62a; }
-  .result-card p { color:#d0cec8; }
-  .result-card #new-opponent { width:100%; }
-  .moves { min-height:40px; max-height:190px; }
-  .move-pair { grid-template-columns:28px 1fr 1fr; }
-  .note { padding:0 4px 18px; }
-  @media (min-width:900px) {
-    .app.lichess-app { width:min(1120px,100%); padding:16px; }
-    .lichess-layout { display:grid; grid-template-columns:minmax(360px,680px) minmax(240px,1fr); gap:20px; align-items:start; }
-    .app-header { border:0; border-radius:12px; margin-bottom:14px; }
-    .side { padding:0; }
-    .player-bar { border-radius:8px; }
-  }
-  @media (max-width:480px) {
-    .app-header { min-height:48px; padding:8px 13px; }
-    .player-bar { min-height:66px; padding:8px 13px; }
-    .clock { min-width:100px; font-size:2.45rem; padding:5px 9px; }
-    .game-actions { padding:7px 10px; }
-    .icon-action { width:48px; height:44px; font-size:1.8rem; }
-    .game-feedback { padding:6px 14px 13px; }
-  }
+
+  /* Targeted player information and controls; original board and layout stay intact. */
+  .game-board-panel { padding:10px; }
+  .player-strip { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:48px; padding:3px 5px 9px; }
+  .player-strip + .board { margin:0; }
+  .player-strip:has(+ .board) { padding-bottom:9px; }
+  .board + .player-strip { padding:9px 5px 3px; }
+  .player-meta { display:flex; align-items:center; gap:10px; min-width:0; }
+  .player-meta strong { display:block; font-size:.95rem; }
+  .player-meta small { display:flex; align-items:center; flex-wrap:wrap; gap:1px; min-height:18px; color:var(--muted); }
+  .player-meta small .piece { display:inline-grid; width:19px; height:19px; vertical-align:middle; }
+  .player-meta small .piece svg { width:100%; height:100%; }
+  .player-dot { width:10px; height:10px; flex:0 0 10px; border:2px solid #87909e; border-radius:50%; }
+  .you-dot { background:#78ad35; border-color:#78ad35; }
+  .player-side-label { color:var(--muted); font-size:.75rem; }
+  .board-actions { display:flex; justify-content:space-evenly; gap:12px; padding:7px 0 0; }
+  .board-action { min-width:64px; min-height:44px; border:0; border-radius:9px; background:transparent; color:var(--text); font-size:1.8rem; cursor:pointer; }
+  .board-action:active { background:var(--panel-2); }
+  .board-action:disabled { opacity:.35; cursor:not-allowed; }
+  @media (max-width:900px) { .game-board-panel { padding:7px; } .player-strip { min-height:44px; } }
 
 </style>
 </head>
 <body>
-<main class="app lichess-app">
-  <header class="app-header">
-    <div><h1>♟ Chess</h1><div class="subtitle">Casual · Blitz · 3+0</div></div>
-    <button id="install-app" class="control primary install-button" style="display:none">Install app</button>
+<main class="app">
+  <header>
+    <div>
+      <h1>♟Chess</h1>
+      <div class="subtitle">Play against the computer or another person</div>
+    </div>
+    <button id="install-app" class="control primary" style="display:none;white-space:nowrap">Install app</button>
   </header>
-  <section class="layout lichess-layout">
-    <div class="game-column">
-      <div class="player-bar top-player">
-        <div class="player-ident"><span class="online-dot"></span><div><strong id="top-player-name">Computer</strong><small id="top-captured"></small></div></div>
-        <div class="clock" id="top-clock">03:00</div>
+  <section class="layout">
+    <div class="board-wrap game-board-panel">
+      <div class="player-strip">
+        <div class="player-meta"><span class="player-dot"></span><div><strong id="opponent-name">Computer</strong><small id="opponent-captured" aria-label="Pieces captured by opponent"></small></div></div>
+        <span class="player-side-label" id="opponent-side-label">Black</span>
       </div>
-      <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="Chess board"></div></div>
-      <div class="player-bar bottom-player">
-        <div class="player-ident"><span class="online-dot active-dot"></span><div><strong id="bottom-player-name">You</strong><small id="bottom-captured"></small></div></div>
-        <div class="clock" id="bottom-clock">03:00</div>
+      <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+      <div class="player-strip">
+        <div class="player-meta"><span class="player-dot you-dot"></span><div><strong id="your-name">You</strong><small id="your-captured" aria-label="Pieces captured by you"></small></div></div>
+        <span class="player-side-label" id="your-side-label">White</span>
       </div>
-      <nav class="game-actions" aria-label="Game controls">
-        <button id="undo" class="icon-action" title="Undo move" aria-label="Undo move">↶</button>
-        <button id="claim-draw" class="icon-action" title="Claim draw" aria-label="Claim draw">½</button>
-        <button id="resign" class="icon-action" title="Resign" aria-label="Resign">⚑</button>
-        <button id="restart" class="icon-action" title="Rematch / new game" aria-label="Rematch or new game">☰</button>
-      </nav>
-      <div class="game-feedback" aria-live="polite"><strong id="status">White to move</strong><span id="message">Select a piece, then its destination.</span></div>
-      <section class="card move-card">
-        <div class="move-heading"><h2>Moves</h2><span id="move-count">0 moves</span></div>
-        <div id="moves" class="moves"><div class="empty">Moves will appear here.</div></div>
-      </section>
+      <div class="board-actions">
+        <button id="undo" class="board-action" title="Undo move" aria-label="Undo move">↶</button>
+        <button id="restart" class="board-action" title="Rematch" aria-label="Rematch">↻</button>
+      </div>
     </div>
     <aside class="side">
+      <section class="card" aria-live="polite">
+        <div class="status-label">Game status</div>
+        <div id="status">White to move</div>
+        <div id="message">Click a piece and destination, or drag a piece onto a square.</div>
+        <button id="claim-draw" class="control" style="display:none;margin-top:10px">Claim draw</button>
+        <div id="promotion" class="promotion">
+          <p>Choose a piece for promotion:</p>
+          <div class="button-row" id="promotion-options"></div>
+        </div>
+      </section>
       <section class="card settings-card">
-        <div class="status-label">Game settings</div>
         <label for="opponent">Opponent</label>
         <select id="opponent" class="game-select">
-          <option value="computer" selected>Computer</option>
-          <option value="human">Two players · same device</option>
+          <option value="computer" selected>Computer (random colour on rematch)</option>
+          <option value="human">Two players (same device)</option>
         </select>
         <div id="orientation-setting" style="display:none">
-          <label for="board-orientation">Board orientation</label>
+          <label for="board-orientation">Board orientation (two players)</label>
           <select id="board-orientation" class="game-select">
             <option value="auto" selected>Rotate after every move</option>
             <option value="fixed">Keep board fixed</option>
@@ -278,12 +212,17 @@
         </div>
         <label for="difficulty">Computer strength</label>
         <select id="difficulty" class="game-select">
-          <option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option>
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
         </select>
-        <div id="promotion" class="promotion"><p>Choose a piece for promotion:</p><div class="button-row" id="promotion-options"></div></div>
+        
       </section>
-      <section class="card result-card"><div class="status-label">Game result</div><p id="result-summary">The game is in progress.</p><button id="new-opponent" class="control primary">New opponent</button></section>
-      <p class="note">Play against the offline computer or pass-and-play with another person. Your chess pieces and board are unchanged.</p>
+      <section class="card">
+        <div class="move-heading"><h2>Move history</h2><span id="move-count">0 moves</span></div>
+        <div id="moves" class="moves"><div class="empty">Moves will appear here.</div></div>
+      </section>
+      <p class="note">The computer uses an offline search engine. Choose Easy, Medium or Hard. All computer moves are checked against the same legal-move rules as your moves.</p>
     </aside>
   </section>
 </main>
@@ -404,13 +343,11 @@
     return {done:false,text:(s.t===1?"White":"Black")+" to move"+(check?" · Check":""),claim:repeats>=3?"threefold repetition":s.half>=100?"50-move rule":""};
   }
 
-  const topNameEl=document.getElementById("top-player-name"), bottomNameEl=document.getElementById("bottom-player-name"), topClockEl=document.getElementById("top-clock"), bottomClockEl=document.getElementById("bottom-clock"), topCapturedEl=document.getElementById("top-captured"), bottomCapturedEl=document.getElementById("bottom-captured");
   const boardEl=document.getElementById("board"), statusEl=document.getElementById("status"), messageEl=document.getElementById("message"), movesEl=document.getElementById("moves"), countEl=document.getElementById("move-count"), undoBtn=document.getElementById("undo"), restartBtn=document.getElementById("restart"), claimBtn=document.getElementById("claim-draw"), promotionEl=document.getElementById("promotion"), promotionOptions=document.getElementById("promotion-options");
   const start=parseFen(START_FEN);
   const opponentEl=document.getElementById("opponent"), difficultyEl=document.getElementById("difficulty"), orientationEl=document.getElementById("board-orientation"), orientationSettingEl=document.getElementById("orientation-setting");
   let states=[start], moveRecords=[], selected=-1, pending=null, claimed="", customMessage="", lastMove=null, computerThinking=false, computerTimer=null;
   let dragState=null, suppressClickUntil=0;
-  let clockRemaining={1:180,-1:180}, clockLast=Date.now(), clockStarted=false, clockStopped=false;
   let playerColor=1; // White initially; Rematch randomises the player's colour.
   const current=()=>states[states.length-1];
   const currentLegal=()=>legal(current());
@@ -562,33 +499,27 @@
     const cancel=document.createElement("button"); cancel.type="button"; cancel.className="cancel"; cancel.textContent="Cancel"; cancel.addEventListener("click",()=>{pending=null;render();}); promotionOptions.appendChild(cancel);
   }
   function renderPlayers() {
-    const topSide=computerEnabled()?-playerColor:-1, bottomSide=computerEnabled()?playerColor:1;
-    topNameEl.textContent=computerEnabled()?(topSide===1?"You":"Computer"):(topSide===1?"White":"Black");
-    bottomNameEl.textContent=computerEnabled()?(bottomSide===1?"You":"Computer"):(bottomSide===1?"White":"Black");
-    const capturedBy={1:[], "-1":[]};
-    for(const rec of moveRecords) if(rec.captured) capturedBy[rec.side].push(rec.captured);
-    const material={p:1,n:3,b:3,r:5,q:9,k:0};
-    const score=side=>capturedBy[side].reduce((n,p)=>n+material[p.toLowerCase()],0);
-    const display=(owner,el)=>{ const pieces=capturedBy[owner]; el.innerHTML=pieces.map(p=>'<span class="piece '+(side(p)===1?'white':'black')+'" style="display:inline-grid;width:17px;height:17px;vertical-align:middle">'+pieceSVG(p)+'</span>').join('')+(score(owner)>score(-owner)?' +'+(score(owner)-score(-owner)):''); };
-    display(topSide,topCapturedEl); display(bottomSide,bottomCapturedEl);
-    topClockEl.textContent=formatClock(clockRemaining[topSide]); bottomClockEl.textContent=formatClock(clockRemaining[bottomSide]);
-    topClockEl.classList.toggle("running",clockStarted&&!clockStopped&&current().t===topSide&&!isEnded());
-    bottomClockEl.classList.toggle("running",clockStarted&&!clockStopped&&current().t===bottomSide&&!isEnded());
-    topClockEl.classList.toggle("low-time",clockRemaining[topSide]<30); bottomClockEl.classList.toggle("low-time",clockRemaining[bottomSide]<30);
-    document.getElementById("result-summary").textContent=claimed||gameStatus(states).text;
+    const topSide=computerEnabled()?-playerColor:-1, bottomSide=-topSide;
+    document.getElementById("opponent-name").textContent=computerEnabled()?"Computer":(topSide===1?"White":"Black");
+    document.getElementById("your-name").textContent=computerEnabled()?"You":(bottomSide===1?"White":"Black");
+    document.getElementById("opponent-side-label").textContent=topSide===1?"White":"Black";
+    document.getElementById("your-side-label").textContent=bottomSide===1?"White":"Black";
+    const values={p:1,n:3,b:3,r:5,q:9,k:0}, totals={1:0,"-1":0};
+    const captured={1:[],"-1":[]};
+    for(const rec of moveRecords) if(rec.captured) { captured[rec.side].push(rec.captured); totals[rec.side]+=values[rec.captured.toLowerCase()]||0; }
+    const fill=(id,sideValue)=>{
+      const el=document.getElementById(id); el.innerHTML="";
+      for(const p of captured[sideValue]) { const span=document.createElement("span"); span.className="piece "+(side(p)===1?"white":"black"); span.innerHTML=pieceSVG(p); el.appendChild(span); }
+      const advantage=totals[sideValue]-totals[-sideValue];
+      if(advantage>0) { const score=document.createElement("span"); score.textContent=" +"+advantage; el.appendChild(score); }
+    };
+    fill("opponent-captured",topSide); fill("your-captured",bottomSide);
+    document.getElementById("undo").disabled=states.length===1||computerThinking;
   }
-  function formatClock(seconds) { const n=Math.max(0,Math.ceil(seconds)); return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); }
-  function tickClock() {
-    if(!clockStarted||clockStopped||isEnded()) return;
-    const now=Date.now(), elapsed=(now-clockLast)/1000; clockRemaining[current().t]=Math.max(0,clockRemaining[current().t]-elapsed); clockLast=now;
-    if(clockRemaining[current().t]<=0) { clockStopped=true; claimed=(current().t===1?"White":"Black")+" lost on time."; }
-  }
-  setInterval(()=>{ if(clockStarted&&!clockStopped&&!isEnded()){ tickClock(); renderPlayers(); if(clockRemaining[current().t]<=0) renderStatus(); } },250);
   function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); }
   function playMove(m, source="human") {
     if(!m||isEnded()) return;
     const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],captured:captured==="."?"":captured};
-    tickClock(); clockStarted=true; clockLast=Date.now();
     animateMove(m);
     states.push(applyMove(s,m)); moveRecords.push(label); lastMove=[m[0],m[1]];
     selected=-1; pending=null; customMessage=""; render();
@@ -678,12 +609,10 @@
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     if(computerEnabled()&&randomiseColour) playerColor=Math.random()<0.5?1:-1;
     else if(!computerEnabled()) playerColor=1;
-    states=[start]; moveRecords=[]; selected=-1; pending=null; claimed=""; customMessage=""; lastMove=null; computerThinking=false; clockRemaining={1:180,-1:180}; clockStarted=false; clockStopped=false; clockLast=Date.now(); render();
+    states=[start]; moveRecords=[]; selected=-1; pending=null; claimed=""; customMessage=""; lastMove=null; computerThinking=false; render();
     if(computerEnabled()&&computerTurn()) scheduleComputerMove();
   }
   restartBtn.addEventListener("click",()=>startRematch(true));
-  document.getElementById("new-opponent").addEventListener("click",()=>startRematch(true));
-  document.getElementById("resign").addEventListener("click",()=>{ if(!isEnded()){ claimed=(current().t===1?"White":"Black")+" resigned."; clockStopped=true; selected=-1; pending=null; render(); } });
   opponentEl.addEventListener("change",()=>startRematch(true));
   orientationEl.addEventListener("change",()=>renderBoard());
   claimBtn.addEventListener("click",()=>{
@@ -837,67 +766,29 @@
     if (installButton) installButton.style.display = 'none';
     installPrompt = null;
   });
-  // PWA updates: notify the player, then activate the waiting worker only on request.
+  // Keep installed PWA users informed when a new release is available.
   if ('serviceWorker' in navigator) {
-    let refreshing = false;
-    let updateRegistration = null;
-    let updateBanner = document.getElementById('pwa-update-banner');
-    if (!updateBanner) {
-      updateBanner = document.createElement('div');
-      updateBanner.id = 'pwa-update-banner';
-      updateBanner.innerHTML = '<span><strong>Update available</strong><small>A new version of Chess is ready.</small></span><button type="button" id="pwa-update-now">Update now</button>';
-      Object.assign(updateBanner.style, {
-        position:'fixed', left:'12px', right:'12px', bottom:'18px', zIndex:'99999',
-        display:'none', alignItems:'center', justifyContent:'space-between', gap:'12px',
-        padding:'13px 15px', border:'1px solid #5e9225', borderRadius:'12px',
-        background:'#242820', color:'#fff', boxShadow:'0 8px 28px #0009',
-        fontFamily:'system-ui,sans-serif'
-      });
-      const label = updateBanner.querySelector('span');
-      label.style.display='flex'; label.style.flexDirection='column'; label.style.gap='3px';
-      label.querySelector('small').style.color='#c4c9bc';
-      const action = updateBanner.querySelector('button');
-      Object.assign(action.style,{border:0,borderRadius:'8px',padding:'10px 13px',background:'#6b9e2e',color:'#fff',fontWeight:'700',whiteSpace:'nowrap'});
-      document.body.appendChild(updateBanner);
-    }
-    const updateButton = document.getElementById('pwa-update-now');
-    const showUpdate = () => { updateBanner.style.display='flex'; };
-    updateButton.addEventListener('click', () => {
-      if (updateRegistration && updateRegistration.waiting) {
-        updateButton.disabled = true;
-        updateButton.textContent = 'Updating…';
-        updateRegistration.waiting.postMessage({type:'SKIP_WAITING'});
-      }
-    });
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    });
-    window.addEventListener('load', async () => {
+    let registrationRef = null, refreshing = false;
+    const banner = document.createElement('div');
+    banner.id = 'pwa-update-banner';
+    banner.innerHTML = '<span><strong>Update available</strong><small>A new version of Chess is ready.</small></span><button type="button">Update now</button>';
+    Object.assign(banner.style,{position:'fixed',left:'12px',right:'12px',bottom:'16px',zIndex:'9999',display:'none',alignItems:'center',justifyContent:'space-between',gap:'12px',padding:'12px 14px',border:'1px solid #6b9e35',borderRadius:'12px',background:'#202820',color:'#fff',fontFamily:'system-ui,sans-serif',boxShadow:'0 6px 24px #0008'});
+    banner.querySelector('span').style.cssText='display:flex;flex-direction:column;gap:3px';
+    banner.querySelector('small').style.color='#c7d0c0';
+    banner.querySelector('button').style.cssText='border:0;border-radius:8px;padding:10px 12px;background:#6b9e35;color:white;font-weight:700';
+    document.body.appendChild(banner);
+    banner.querySelector('button').addEventListener('click',()=>{ if(registrationRef?.waiting) registrationRef.waiting.postMessage({type:'SKIP_WAITING'}); });
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!refreshing){ refreshing=true; location.reload(); } });
+    window.addEventListener('load',async()=>{
       try {
-        const registration = await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'});
-        updateRegistration = registration;
-        if (registration.waiting && navigator.serviceWorker.controller) showUpdate();
-        registration.addEventListener('updatefound', () => {
-          const worker = registration.installing;
-          if (!worker) return;
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-              updateRegistration = registration;
-              showUpdate();
-            }
-          });
-        });
-        // Check immediately and periodically while the app remains open.
-        registration.update().catch(()=>{});
-        setInterval(() => registration.update().catch(()=>{}), 60*60*1000);
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) registration.update().catch(()=>{});
-        });
-      } catch (err) {
-        console.warn('Service worker registration failed:', err);
-      }
+        const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}); registrationRef=reg;
+        const show=()=>banner.style.display='flex';
+        if(reg.waiting&&navigator.serviceWorker.controller) show();
+        reg.addEventListener('updatefound',()=>{ const worker=reg.installing; worker?.addEventListener('statechange',()=>{ if(worker.state==='installed'&&navigator.serviceWorker.controller) show(); }); });
+        reg.update().catch(()=>{});
+        setInterval(()=>reg.update().catch(()=>{}),3600000);
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{});});
+      } catch(err) { console.warn('Service worker registration failed:',err); }
     });
   }
 })();
