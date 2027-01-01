@@ -1,4 +1,4 @@
-const CACHE_NAME = 'himchita-chess-v3';
+const CACHE_NAME = 'himchita-chess-v4';
 const APP_FILES = [
   './',
   './index.html',
@@ -8,8 +8,14 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', event => {
-  // Cache the complete new version, but wait for the user's update action.
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(async () => {
+      // One-time migration from the original v2 worker, whose cached page
+      // has no update UI. Later releases wait for the user's Update now action.
+      const keys = await caches.keys();
+      if (keys.includes('himchita-chess-v2')) await self.skipWaiting();
+    })
+  );
 });
 
 self.addEventListener('message', event => {
