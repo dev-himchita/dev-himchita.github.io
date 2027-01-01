@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#111827" />
+<meta name="description" content="Play chess against the computer or another person, with offline support." />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
 <title>Chess</title>
 <style>
   :root {
@@ -141,6 +147,7 @@
       <h1>♟Chess</h1>
       <div class="subtitle">Play against the computer or another person</div>
     </div>
+    <button id="install-app" class="control primary" style="display:none;white-space:nowrap">Install app</button>
   </header>
   <section class="layout">
     <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="Chess board"></div></div>
@@ -687,6 +694,31 @@
   }
   render();
   if(computerEnabled()&&computerTurn()) scheduleComputerMove();
+})();
+</script>
+<script>
+(() => {
+  let installPrompt = null;
+  const installButton = document.getElementById('install-app');
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    installPrompt = event;
+    if (installButton) installButton.style.display = 'inline-block';
+  });
+  installButton?.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.style.display = 'none';
+  });
+  window.addEventListener('appinstalled', () => {
+    if (installButton) installButton.style.display = 'none';
+    installPrompt = null;
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker registration failed:', err)));
+  }
 })();
 </script>
 </body>
