@@ -499,7 +499,11 @@
     const cancel=document.createElement("button"); cancel.type="button"; cancel.className="cancel"; cancel.textContent="Cancel"; cancel.addEventListener("click",()=>{pending=null;render();}); promotionOptions.appendChild(cancel);
   }
   function renderPlayers() {
-    const topSide=computerEnabled()?-playerColor:-1, bottomSide=-topSide;
+    // In computer mode the human always stays at the bottom. In pass-and-play,
+    // the board can rotate so the side to move is at the bottom unless orientation is fixed.
+    const twoPlayerBottomSide = orientationEl.value==="auto" ? current().t : 1;
+    const topSide=computerEnabled()?-playerColor:-twoPlayerBottomSide;
+    const bottomSide=computerEnabled()?playerColor:twoPlayerBottomSide;
     document.getElementById("opponent-name").textContent=computerEnabled()?"Computer":(topSide===1?"White":"Black");
     document.getElementById("your-name").textContent=computerEnabled()?"You":(bottomSide===1?"White":"Black");
     document.getElementById("opponent-side-label").textContent=topSide===1?"White":"Black";
