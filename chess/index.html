@@ -10,6 +10,23 @@
 <link rel="apple-touch-icon" href="./icons/icon-192.png" />
 
 <title>Chess</title>
+<script>
+(() => {
+  const media=matchMedia("(prefers-color-scheme: dark)");
+  let mode="system", device=null;
+  try { mode=localStorage.getItem("chess.theme")||"system"; } catch {}
+  window.applyTheme=next=>{
+    mode=next||mode;
+    const dark=mode==="system"?(device??media.matches):mode==="dark";
+    document.documentElement.dataset.theme=dark?"dark":"light";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#111827":"#f5f1ea");
+    window.app?.postMessage(JSON.stringify({t:"theme",d:dark}));
+  };
+  window.setSystemDark=d=>{ device=d; applyTheme(); };
+  media.addEventListener("change",()=>applyTheme());
+  applyTheme();
+})();
+</script>
 <style>
   :root {
     --bg: #111827;
@@ -228,9 +245,42 @@
   .choices button { flex:1; min-width:0; min-height:40px; border:0; border-radius:9px; padding:4px; }
   .choices button[aria-pressed="true"] { background:var(--panel-2); color:var(--accent); }
   @media (min-width:901px) { .app { max-width:900px; } }
+
+  #net { display:grid; gap:12px; margin-top:10px; } #net:empty { margin:0; } #net p { margin:0; font-size:.82rem; color:var(--muted); }
+  .code-box { position:relative; display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+  .code-box span { height:48px; display:grid; place-items:center; border-radius:10px; background:#111827; border:1px solid #3d4a5e; color:var(--accent); font:700 1.25rem ui-monospace,monospace; }
+  .code-box input { position:absolute; inset:0; width:100%; opacity:0; font-size:16px; }
+  .code-box input:focus ~ span.cur { border-color:var(--accent); }
+  .code-box span.cur::after { content:""; width:14px; height:3px; border-radius:2px; background:var(--accent); animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  #splash { position:fixed; inset:0; z-index:20000; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#111827; color:#f8fafc; animation:splash-out .4s 2s forwards; }
+  #splash svg { width:110px; fill:var(--accent); animation:pawn-drop .9s cubic-bezier(.3,1.5,.5,1) both; }
+  #splash b { font-size:2.4rem; letter-spacing:.12em; animation:rise .6s .6s both; }
+  #splash small { position:absolute; bottom:calc(28px + env(safe-area-inset-bottom)); color:#9ca3af; animation:rise .6s 1s both; }
+  @keyframes pawn-drop { from { opacity:0; transform:translateY(-120px) scale(.6); } }
+  @keyframes rise { from { opacity:0; transform:translateY(14px); } }
+  @keyframes splash-out { to { opacity:0; visibility:hidden; } }
+
+  :root { color-scheme:dark; }
+  :root[data-theme="light"] { color-scheme:light; --bg:#f5f1ea; --panel:#fffdf9; --panel-2:#e9e2d6; --text:#1f2937; --muted:#5b6474; --accent:#8a5a14; }
+  [data-theme="light"] body { color:var(--text); background:var(--bg); }
+  [data-theme="light"] .choices, [data-theme="light"] .code-box span { background:#f1ebe1; border-color:#cfc5b4; }
+  [data-theme="light"] .choices button { color:var(--text); }
+  [data-theme="light"] .choices button[aria-pressed="true"] { background:#fff; color:var(--accent); }
+  [data-theme="light"] .code-box span { color:var(--accent); }
+  [data-theme="light"] .player-clock { background:#e5ded2; color:#1f2937; }
+  [data-theme="light"] .player-clock.active { background:#d5e8bd; }
+  [data-theme="light"] .player-clock.low-time { background:#fbd5d0; color:#8f1d12; }
+  [data-theme="light"] .side .moves { border-color:#d8cfbf; }
+  [data-theme="light"] #splash { background:var(--bg); color:var(--text); }
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <svg viewBox="0 0 64 80"><circle cx="32" cy="16" r="13"/><path d="M20 31h24v6h-6c1 14 5 22 12 28H14c7-6 11-14 12-28h-6z"/><rect x="9" y="68" width="46" height="9" rx="3"/></svg>
+  <b>CHESS</b><small>developed by dev-himchita</small>
+</div>
+<script>setTimeout(()=>document.getElementById('splash').remove(),2400);</script>
 <main class="app">
   <header>
     <div>
@@ -276,13 +326,25 @@
 <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" inert>
       <section class="settings-card">
         <div class="settings-heading"><h2 id="drawer-title" title="Changing opponent or time starts a new game">Settings</h2><button id="close-settings" type="button" aria-label="Close settings">✕</button></div>
-        <div class="setting-group"><label>Multiplayer</label><div id="net"></div></div>
+        <div class="setting-group">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="game-select" maxlength="20" placeholder="Enter your name" autocomplete="off">
+        </div>
+        <div class="setting-group">
+          <label for="theme">Theme</label>
+          <select id="theme" class="game-select"><option value="system">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
         <div class="setting-group" id="opponent-setting">
           <label for="opponent">Opponent</label>
           <select id="opponent" class="game-select">
             <option value="computer" selected>Computer</option>
-            <option value="human">Two players · Same device</option>
+            <option value="human">Two players</option>
           </select>
+        </div>
+        <div class="setting-group" id="play-setting">
+          <label>Play via</label>
+          <select id="play-via" class="game-select"><option value="local">This device</option><option value="nearby">Nearby</option><option value="online">Online</option></select>
+          <div id="net"></div>
         </div>
         <div class="setting-group">
           <label for="time-control">Time control</label>
@@ -432,6 +494,19 @@
   const start=parseFen(START_FEN);
   const opponentEl=document.getElementById("opponent"), difficultyEl=document.getElementById("difficulty"), orientationEl=document.getElementById("board-orientation"), orientationSettingEl=document.getElementById("orientation-setting"), timeControlEl=document.getElementById("time-control");
   const difficultySettingEl=document.getElementById("difficulty-setting");
+  const playEl=document.getElementById("play-via");
+  if(!window.app) playEl.querySelector('[value="nearby"]').remove();
+  const saved={opponent:opponentEl,"time-control":timeControlEl,difficulty:difficultyEl,"board-orientation":orientationEl,"play-via":playEl,theme:document.getElementById("theme")};
+  const restore=(key,el)=>{ try { const v=localStorage.getItem("chess."+key); if([...el.options].some(o=>o.value===v)) el.value=v; } catch {} };
+  for(const [key,el] of Object.entries(saved)) {
+    restore(key,el);
+    el.addEventListener("change",()=>{ try { localStorage.setItem("chess."+key,el.value); } catch {} });
+  }
+  const nameEl=document.getElementById("player-name");
+  const myName=()=>nameEl.value.trim().slice(0,20);
+  try { nameEl.value=localStorage.getItem("chess.name")||""; } catch {}
+  saved.theme.addEventListener("change",()=>applyTheme(saved.theme.value));
+  nameEl.addEventListener("change",()=>{ try { localStorage.setItem("chess.name",myName()); } catch {} send({name:myName()}); renderPlayers(); });
   let states=[start], moveRecords=[], selected=-1, pending=null, claimed="", customMessage="", lastMove=null, computerThinking=false, computerTimer=null;
   let clockRemaining={1:180000,"-1":180000}, clockLast=Date.now(), clockSnapshots=[{1:180000,"-1":180000}], clockInterval=null;
   let dragState=null, suppressClickUntil=0;
@@ -448,6 +523,7 @@
   const initialClock=()=>{const mins=selectedMinutes();return mins===null?null:mins*60000;};
   const formatClock=ms=>{const total=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(total/60),s=total%60;return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");};
   function updateClock() {
+    if(document.getElementById("splash")) { clockLast=Date.now(); return; }
     if(initialClock()===null||isEnded()||(net&&!net.ready)) return;
     const now=Date.now(), elapsed=Math.max(0,now-clockLast); clockLast=now;
     const active=current().t; clockRemaining[active]=Math.max(0,clockRemaining[active]-elapsed);
@@ -556,7 +632,7 @@
     const twoPlayers=!computerEnabled();
     orientationSettingEl.style.display=twoPlayers&&!net?"block":"none";
     difficultySettingEl.style.display=computerEnabled()?"block":"none";
-    document.getElementById("opponent-setting").style.display=net?"none":"block";
+    syncSetup();
     const autoRotate=!net&&twoPlayers&&orientationEl.value==="auto";
     boardEl.classList.toggle("rotated",autoRotate&&s.t===-1);
     const flip=(computerEnabled()||!!net)&&playerColor===-1;
@@ -630,8 +706,8 @@
     const twoPlayerBottomSide = orientationEl.value==="auto" ? current().t : 1;
     const topSide=computerEnabled()||net?-playerColor:-twoPlayerBottomSide;
     const bottomSide=computerEnabled()||net?playerColor:twoPlayerBottomSide;
-    document.getElementById("opponent-name").textContent=computerEnabled()?"Computer":net?"Opponent":(topSide===1?"White":"Black");
-    document.getElementById("your-name").textContent=computerEnabled()||net?"You":(bottomSide===1?"White":"Black");
+    document.getElementById("opponent-name").textContent=computerEnabled()?"Computer":net?(net.peerName||"Opponent"):(topSide===1?"White":"Black");
+    document.getElementById("your-name").textContent=computerEnabled()||net?(myName()||"You"):(bottomSide===1?"White":"Black");
     document.getElementById("opponent-side-label").textContent=topSide===1?"White":"Black";
     document.getElementById("your-side-label").textContent=bottomSide===1?"White":"Black";
     const values={p:1,n:3,b:3,r:5,q:9,k:0}, totals={1:0,"-1":0};
@@ -895,22 +971,34 @@
   const button=(text,fn)=>{ const b=document.createElement("button"); b.type="button"; b.textContent=text; b.onclick=fn; return b; };
   const row=(...items)=>{ const d=document.createElement("div"); d.className="choices"; d.append(...items); netEl.appendChild(d); };
   let notice="";
+  function syncSetup() {
+    const two=opponentEl.value==="human"||!!net, show=(el,on)=>el.style.display=on?"":"none";
+    show(document.getElementById("opponent-setting"),!net);
+    show(document.getElementById("play-setting"),two);
+    if(playEl.nextElementSibling?.classList.contains("choices")) show(playEl.nextElementSibling,!net);
+    show(orientationSettingEl,two&&!net&&playEl.value==="local");
+    show(difficultySettingEl,computerEnabled());
+  }
+  playEl.addEventListener("change",()=>{ notice=""; netUI(); startRematch(false); });
   function netUI(found={}) {
     netEl.innerHTML="";
+    syncSetup();
     if(!net) {
-      // Nearby (Bluetooth / Wi-Fi) needs the Android app; browsers get online rooms only.
-      for(const [kind,name] of window.app?[["nearby","Nearby"],["online","Online"]]:[["online","Online"]]) {
-        const start=host=>{ notice=""; net={kind,host,ready:false}; startRematch(false); netUI(); if(kind==="nearby"||host) post({t:"start",kind,host}); };
-        const label=document.createElement("button"); label.type="button"; label.textContent=name; label.disabled=true;
-        row(label,button("Host",()=>start(true)),button("Join",()=>start(false)));
+      const kind=playEl.value;
+      if(kind!=="local") {
+        const start=host=>{ notice=""; net={kind,host,ready:false}; startRematch(false); netUI(); if(kind==="nearby"||host) post({t:"start",kind,host,name:myName()}); };
+        row(button("Host game",()=>start(true)),button("Join game",()=>start(false)));
       }
       if(notice) { const p=document.createElement("p"); p.setAttribute("role","status"); p.textContent=notice; netEl.appendChild(p); }
       return;
     }
     if(!net.ready&&net.kind==="online"&&!net.host) {
-      const input=document.createElement("input"); input.className="game-select"; input.maxLength=6; input.placeholder="Enter 6-character code"; input.autocapitalize="characters"; input.autocomplete="off"; input.setAttribute("aria-label","Room code");
-      input.oninput=()=>{ const code=input.value.trim().toUpperCase(); if(code.length===6) { input.blur(); input.disabled=true; post({t:"start",kind:"online",host:false,code}); } };
-      netEl.appendChild(input);
+      const box=document.createElement("div"); box.className="code-box";
+      const input=document.createElement("input"); input.maxLength=6; input.autocapitalize="characters"; input.autocomplete="off"; input.setAttribute("aria-label","Room code");
+      const cells=Array.from({length:6},()=>document.createElement("span"));
+      const paint=()=>cells.forEach((c,i)=>{ c.textContent=input.value[i]||""; c.classList.toggle("cur",i===input.value.length); });
+      input.oninput=()=>{ input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,""); paint(); if(input.value.length===6) { input.blur(); input.disabled=true; post({t:"start",kind:"online",host:false,code:input.value}); } };
+      box.append(input,...cells); paint(); netEl.appendChild(box);
     }
     for(const [id,name] of Object.entries(found)) row(button(name,()=>post({t:"pick",id})));
     if(!net.ready&&net.code) row(button(net.code+" ⧉",()=>post({t:"copy",d:net.code})));
@@ -1004,12 +1092,14 @@
   window.net={
     code(c) { if(net) { net.code=c; netUI(); } },
     found(f) { if(net&&!net.ready) netUI(f); },
-    ready(host) { if(!net) return; net.ready=true; playerColor=host?1:-1; startRematch(false); netUI(); document.getElementById("close-settings").click(); if(host) send({tc:timeControlEl.value}); },
-    lost(reason="Disconnected.") { if(!net) return; net=null; notice=reason; playerColor=1; startRematch(false); netUI(); if(reason&&document.getElementById("drawer").inert) document.getElementById("open-settings").click(); },
+    ready(host) { if(!net) return; net.ready=true; playerColor=host?1:-1; startRematch(false); netUI(); document.getElementById("close-settings").click(); send({name:myName()}); if(host) send({tc:timeControlEl.value}); },
+    lost(reason="Disconnected.") { if(!net) return; net=null; notice=reason; playerColor=1; restore("time-control",timeControlEl); for(const x of timeControlEl.nextElementSibling.children) x.setAttribute("aria-pressed",x.dataset.value===timeControlEl.value); startRematch(false); netUI(); if(reason&&document.getElementById("drawer").inert) document.getElementById("open-settings").click(); },
     data(text) {
-      if(!net||!net.ready) return;
+      if(!net) return;
       let d; try { d=JSON.parse(text); } catch { return; }
       if(!d||typeof d!=="object") return;
+      if(typeof d.name==="string") { net.peerName=d.name.trim().slice(0,20); renderPlayers(); return; }
+      if(!net.ready) return;
       if("tc" in d) {
         if(![...timeControlEl.options].some(o=>o.value===d.tc)) return;
         timeControlEl.value=d.tc;
@@ -1093,6 +1183,7 @@
     }
     select.after(row); sync();
   }
+  const play=document.getElementById("play-via").nextElementSibling; if(play) play.style.display="";
 })();
 </script>
 </body>
