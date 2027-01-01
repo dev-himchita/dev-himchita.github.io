@@ -805,8 +805,68 @@
     if (installButton) installButton.style.display = 'none';
     installPrompt = null;
   });
+  // PWA updates: notify the player, then activate the waiting worker only on request.
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker registration failed:', err)));
+    let refreshing = false;
+    let updateRegistration = null;
+    let updateBanner = document.getElementById('pwa-update-banner');
+    if (!updateBanner) {
+      updateBanner = document.createElement('div');
+      updateBanner.id = 'pwa-update-banner';
+      updateBanner.innerHTML = '<span><strong>Update available</strong><small>A new version of Chess is ready.</small></span><button type="button" id="pwa-update-now">Update now</button>';
+      Object.assign(updateBanner.style, {
+        position:'fixed', left:'12px', right:'12px', bottom:'18px', zIndex:'99999',
+        display:'none', alignItems:'center', justifyContent:'space-between', gap:'12px',
+        padding:'13px 15px', border:'1px solid #5e9225', borderRadius:'12px',
+        background:'#242820', color:'#fff', boxShadow:'0 8px 28px #0009',
+        fontFamily:'system-ui,sans-serif'
+      });
+      const label = updateBanner.querySelector('span');
+      label.style.display='flex'; label.style.flexDirection='column'; label.style.gap='3px';
+      label.querySelector('small').style.color='#c4c9bc';
+      const action = updateBanner.querySelector('button');
+      Object.assign(action.style,{border:0,borderRadius:'8px',padding:'10px 13px',background:'#6b9e2e',color:'#fff',fontWeight:'700',whiteSpace:'nowrap'});
+      document.body.appendChild(updateBanner);
+    }
+    const updateButton = document.getElementById('pwa-update-now');
+    const showUpdate = () => { updateBanner.style.display='flex'; };
+    updateButton.addEventListener('click', () => {
+      if (updateRegistration && updateRegistration.waiting) {
+        updateButton.disabled = true;
+        updateButton.textContent = 'Updating…';
+        updateRegistration.waiting.postMessage({type:'SKIP_WAITING'});
+      }
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    window.addEventListener('load', async () => {
+      try {
+        const registration = await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'});
+        updateRegistration = registration;
+        if (registration.waiting && navigator.serviceWorker.controller) showUpdate();
+        registration.addEventListener('updatefound', () => {
+          const worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              updateRegistration = registration;
+              showUpdate();
+            }
+          });
+        });
+        // Check immediately and periodically while the app remains open.
+        registration.update().catch(()=>{});
+        setInterval(() => registration.update().catch(()=>{}), 60*60*1000);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) registration.update().catch(()=>{});
+        });
+      } catch (err) {
+        console.warn('Service worker registration failed:', err);
+      }
+    });
   }
 })();
 </script>
