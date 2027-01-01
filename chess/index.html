@@ -159,6 +159,23 @@
   .board-action:disabled { opacity:.35; cursor:not-allowed; }
   @media (max-width:900px) { .game-board-panel { padding:7px; } .player-strip { min-height:44px; } }
 
+
+  .settings-heading { margin-bottom:15px; padding-bottom:12px; border-bottom:1px solid #3d4a5e; }
+  .settings-kicker { color:var(--muted); font-size:.68rem; font-weight:850; letter-spacing:.14em; }
+  .settings-heading h2 { margin:4px 0 3px; font-size:1.12rem; }
+  .settings-heading p { margin:0; color:var(--muted); font-size:.82rem; }
+  .setting-group { margin:0 0 13px; }
+  .setting-group .game-select { margin:0; }
+  .settings-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:16px; padding-top:13px; border-top:1px solid #3d4a5e; }
+  .settings-footer span { color:var(--muted); font-size:.72rem; }
+  #new-game-settings { border:1px solid #bd8a48; border-radius:9px; padding:8px 11px; background:#a87532; color:white; font-weight:750; cursor:pointer; white-space:nowrap; }
+  .player-clock-wrap { display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+  .player-clock { display:block; min-width:90px; padding:5px 9px; border-radius:6px; background:#252b33; color:#f8fafc; font-size:clamp(1.35rem,4vw,2rem); font-weight:650; line-height:1.15; font-variant-numeric:tabular-nums; text-align:center; }
+  .player-clock.active { background:#344b25; box-shadow:inset 0 0 0 1px #668e39; }
+  .player-clock.low-time { color:#ffb4a9; background:#4b2424; }
+  .player-clock.no-clock { min-width:72px; font-size:1rem; color:var(--muted); }
+  @media (min-width:901px) { .side { position:sticky; top:16px; max-height:calc(100vh - 32px); overflow-y:auto; padding-right:3px; } }
+
 </style>
 </head>
 <body>
@@ -174,12 +191,12 @@
     <div class="board-wrap game-board-panel">
       <div class="player-strip">
         <div class="player-meta"><span class="player-dot"></span><div><strong id="opponent-name">Computer</strong><small id="opponent-captured" aria-label="Pieces captured by opponent"></small></div></div>
-        <span class="player-side-label" id="opponent-side-label">Black</span>
+        <div class="player-clock-wrap"><span class="player-side-label" id="opponent-side-label">Black</span><time class="player-clock" id="opponent-clock">03:00</time></div>
       </div>
       <div id="board" class="board" role="grid" aria-label="Chess board"></div>
       <div class="player-strip">
         <div class="player-meta"><span class="player-dot you-dot"></span><div><strong id="your-name">You</strong><small id="your-captured" aria-label="Pieces captured by you"></small></div></div>
-        <span class="player-side-label" id="your-side-label">White</span>
+        <div class="player-clock-wrap"><span class="player-side-label" id="your-side-label">White</span><time class="player-clock" id="your-clock">03:00</time></div>
       </div>
       <div class="board-actions">
         <button id="undo" class="board-action" title="Undo move" aria-label="Undo move">↶</button>
@@ -198,25 +215,40 @@
         </div>
       </section>
       <section class="card settings-card">
-        <label for="opponent">Opponent</label>
-        <select id="opponent" class="game-select">
-          <option value="computer" selected>Computer (random colour on rematch)</option>
-          <option value="human">Two players (same device)</option>
-        </select>
-        <div id="orientation-setting" style="display:none">
-          <label for="board-orientation">Board orientation (two players)</label>
+        <div class="settings-heading"><span class="settings-kicker">GAME SETUP</span><h2>Settings</h2><p>Choose how you want to play.</p></div>
+        <div class="setting-group">
+          <label for="opponent">Opponent</label>
+          <select id="opponent" class="game-select">
+            <option value="computer" selected>Computer</option>
+            <option value="human">Two players · Same device</option>
+          </select>
+        </div>
+        <div class="setting-group">
+          <label for="time-control">Time control</label>
+          <select id="time-control" class="game-select">
+            <option value="1">1 minute</option>
+            <option value="3" selected>3 minutes</option>
+            <option value="5">5 minutes</option>
+            <option value="10">10 minutes</option>
+            <option value="none">No time limit</option>
+          </select>
+        </div>
+        <div id="orientation-setting" class="setting-group" style="display:none">
+          <label for="board-orientation">Board orientation</label>
           <select id="board-orientation" class="game-select">
             <option value="auto" selected>Rotate after every move</option>
             <option value="fixed">Keep board fixed</option>
           </select>
         </div>
-        <label for="difficulty">Computer strength</label>
-        <select id="difficulty" class="game-select">
-          <option value="easy">Easy</option>
-          <option value="medium" selected>Medium</option>
-          <option value="hard">Hard</option>
-        </select>
-        
+        <div id="difficulty-setting" class="setting-group">
+          <label for="difficulty">Computer strength</label>
+          <select id="difficulty" class="game-select">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <div class="settings-footer"><span>Changes start a fresh game.</span><button id="new-game-settings" type="button">New game</button></div>
       </section>
       <section class="card">
         <div class="move-heading"><h2>Move history</h2><span id="move-count">0 moves</span></div>
@@ -345,8 +377,10 @@
 
   const boardEl=document.getElementById("board"), statusEl=document.getElementById("status"), messageEl=document.getElementById("message"), movesEl=document.getElementById("moves"), countEl=document.getElementById("move-count"), undoBtn=document.getElementById("undo"), restartBtn=document.getElementById("restart"), claimBtn=document.getElementById("claim-draw"), promotionEl=document.getElementById("promotion"), promotionOptions=document.getElementById("promotion-options");
   const start=parseFen(START_FEN);
-  const opponentEl=document.getElementById("opponent"), difficultyEl=document.getElementById("difficulty"), orientationEl=document.getElementById("board-orientation"), orientationSettingEl=document.getElementById("orientation-setting");
+  const opponentEl=document.getElementById("opponent"), difficultyEl=document.getElementById("difficulty"), orientationEl=document.getElementById("board-orientation"), orientationSettingEl=document.getElementById("orientation-setting"), timeControlEl=document.getElementById("time-control");
+  const difficultySettingEl=document.getElementById("difficulty-setting");
   let states=[start], moveRecords=[], selected=-1, pending=null, claimed="", customMessage="", lastMove=null, computerThinking=false, computerTimer=null;
+  let clockRemaining={1:180000,"-1":180000}, clockLast=Date.now(), clockSnapshots=[{1:180000,"-1":180000}], clockInterval=null;
   let dragState=null, suppressClickUntil=0;
   let playerColor=1; // White initially; Rematch randomises the player's colour.
   const current=()=>states[states.length-1];
@@ -354,6 +388,35 @@
   const isEnded=()=>gameStatus(states).done||!!claimed;
   const computerEnabled=()=>opponentEl.value==="computer";
   const computerTurn=()=>computerEnabled()&&current().t!==playerColor;
+  const selectedMinutes=()=>timeControlEl.value==="none"?null:Number(timeControlEl.value);
+  const initialClock=()=>{const mins=selectedMinutes();return mins===null?null:mins*60000;};
+  const formatClock=ms=>{const total=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(total/60),s=total%60;return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");};
+  function updateClock() {
+    if(initialClock()===null||isEnded()) return;
+    const now=Date.now(), elapsed=Math.max(0,now-clockLast); clockLast=now;
+    const active=current().t; clockRemaining[active]=Math.max(0,clockRemaining[active]-elapsed);
+    if(clockRemaining[active]===0) { claimed="Time out — "+(active===1?"White":"Black")+" loses."; }
+    renderClocks();
+  }
+  function renderClocks() {
+    const topSide=computerEnabled()?-playerColor:(orientationEl.value==="auto"?-current().t:-1);
+    const bottomSide=-topSide, unlimited=initialClock()===null;
+    for(const [id,sideValue] of [["opponent-clock",topSide],["your-clock",bottomSide]]) {
+      const el=document.getElementById(id); if(!el) continue;
+      el.textContent=unlimited?"∞":formatClock(clockRemaining[sideValue]);
+      el.classList.toggle("no-clock",unlimited);
+      el.classList.toggle("active",!unlimited&&!isEnded()&&current().t===sideValue);
+      el.classList.toggle("low-time",!unlimited&&clockRemaining[sideValue]<=10000);
+    }
+  }
+  function resetClock() {
+    const ms=initialClock()??0; clockRemaining={1:ms,"-1":ms};
+    clockSnapshots=[{...clockRemaining}]; clockLast=Date.now(); renderClocks();
+  }
+  function syncClockInterval() {
+    if(clockInterval) clearInterval(clockInterval);
+    clockInterval=setInterval(()=>{if(initialClock()!==null&&!isEnded()){updateClock();renderStatus();renderClocks();}},200);
+  }
   const playerColorName=()=>playerColor===1?"White":"Black";
 
   function pieceSVG(piece) {
@@ -519,13 +582,17 @@
     };
     fill("opponent-captured",topSide); fill("your-captured",bottomSide);
     document.getElementById("undo").disabled=states.length===1||computerThinking;
+    renderClocks();
   }
-  function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); }
+  function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); renderClocks(); }
   function playMove(m, source="human") {
     if(!m||isEnded()) return;
     const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],captured:captured==="."?"":captured};
+    updateClock();
+    if(claimed) { render(); return; }
     animateMove(m);
     states.push(applyMove(s,m)); moveRecords.push(label); lastMove=[m[0],m[1]];
+    clockSnapshots.push({...clockRemaining}); clockLast=Date.now();
     selected=-1; pending=null; customMessage=""; render();
     if(source==="human"&&computerEnabled()&&computerTurn()&&!isEnded()) scheduleComputerMove();
   }
@@ -600,12 +667,14 @@
     const d=dragState; dragState=null; clearDragVisual(d);
   });
   undoBtn.addEventListener("click",()=>{
+    updateClock();
     if(states.length<=1||computerThinking) return;
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     // In computer mode, undo a completed human/computer pair together.
     // If the computer made the opening move, a single undo returns to the initial position.
     const removeCount=computerEnabled()&&current().t===playerColor&&states.length>=3?2:1;
-    for(let n=0;n<removeCount&&states.length>1;n++) { states.pop(); moveRecords.pop(); }
+    for(let n=0;n<removeCount&&states.length>1;n++) { states.pop(); moveRecords.pop(); clockSnapshots.pop(); }
+    clockRemaining={...clockSnapshots[clockSnapshots.length-1]}; clockLast=Date.now();
     computerThinking=false; selected=-1; pending=null; claimed=""; customMessage="";
     const prev=moveRecords[moveRecords.length-1]; lastMove=prev?[prev.from,prev.to]:null; render();
   });
@@ -613,12 +682,18 @@
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     if(computerEnabled()&&randomiseColour) playerColor=Math.random()<0.5?1:-1;
     else if(!computerEnabled()) playerColor=1;
-    states=[start]; moveRecords=[]; selected=-1; pending=null; claimed=""; customMessage=""; lastMove=null; computerThinking=false; render();
+    states=[start]; moveRecords=[]; selected=-1; pending=null; claimed=""; customMessage=""; lastMove=null; computerThinking=false; resetClock(); render();
     if(computerEnabled()&&computerTurn()) scheduleComputerMove();
   }
   restartBtn.addEventListener("click",()=>startRematch(true));
-  opponentEl.addEventListener("change",()=>startRematch(true));
-  orientationEl.addEventListener("change",()=>renderBoard());
+  opponentEl.addEventListener("change",()=>{
+    orientationSettingEl.style.display=computerEnabled()?"none":"block";
+    difficultySettingEl.style.display=computerEnabled()?"block":"none";
+    startRematch(true);
+  });
+  timeControlEl.addEventListener("change",()=>startRematch(false));
+  document.getElementById("new-game-settings").addEventListener("click",()=>startRematch(true));
+  orientationEl.addEventListener("change",()=>{renderBoard();renderPlayers();});
   claimBtn.addEventListener("click",()=>{
     const st=gameStatus(states);
     if(st.claim&&!st.done) { claimed="Draw claimed — "+st.claim+"."; selected=-1; pending=null; render(); }
@@ -746,6 +821,9 @@
       if(move) playMove(move,"computer"); else render();
     },120);
   }
+  orientationSettingEl.style.display=computerEnabled()?"none":"block";
+  difficultySettingEl.style.display=computerEnabled()?"block":"none";
+  resetClock(); syncClockInterval();
   render();
   if(computerEnabled()&&computerTurn()) scheduleComputerMove();
 })();
