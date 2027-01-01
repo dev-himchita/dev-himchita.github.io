@@ -1,4 +1,4 @@
-const CACHE_NAME = 'himchita-chess-v4';
+const CACHE_NAME = 'himchita-chess-v5';
 const APP_FILES = [
   './',
   './index.html',

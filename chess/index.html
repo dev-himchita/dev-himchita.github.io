@@ -160,10 +160,10 @@
      explicit height, some Android WebViews collapse the grid's row tracks. */
   .board-wrap {
     display:block;
-    position:relative;
+    position:static;
     width:100%;
-    aspect-ratio:1 / 1;
     height:auto;
+    aspect-ratio:auto;
     min-height:0;
     padding:0;
     margin:0;
@@ -172,15 +172,18 @@
     border-radius:0;
     box-shadow:none;
   }
+  /* Keep the board in normal document flow. Its own aspect ratio gives it
+     a reliable square height in mobile browsers and installed Android PWAs. */
   .board {
     display:grid;
-    position:absolute;
-    inset:0;
+    position:relative;
+    inset:auto;
     width:100%;
-    height:100%;
-    aspect-ratio:auto;
+    height:auto;
+    aspect-ratio:1 / 1;
     grid-template-columns:repeat(8,minmax(0,1fr));
     grid-template-rows:repeat(8,minmax(0,1fr));
+    grid-auto-rows:minmax(0,1fr);
     border-radius:0;
     overflow:hidden;
   }
