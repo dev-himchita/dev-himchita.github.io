@@ -413,6 +413,7 @@
 <dialog id="resign" class="promotion"><div class="promotion-body"><h2>Do you want to resign from the game?</h2><button id="resign-yes" class="cancel" type="button">Yes</button><button id="resign-no" autofocus class="cancel" type="button">No</button></div></dialog>
 <dialog id="ask" class="promotion"><div class="promotion-body"><h2 id="ask-text"></h2><button id="ask-yes" class="cancel" type="button">Yes</button><button id="ask-no" autofocus class="cancel" type="button">No</button></div></dialog>
 <dialog id="tc-dialog" class="promotion"><div class="promotion-body"><h2 id="tc-text"></h2><button id="tc-keep" class="cancel" type="button">Keep this game</button><button id="tc-restart" class="cancel" type="button">Restart</button><button id="tc-cancel" autofocus class="cancel" type="button">Cancel</button></div></dialog>
+<dialog id="from-here" class="promotion"><div class="promotion-body"><h2>Do you want to play from here?</h2><p data-group="solo" style="flex-basis:100%;margin:0">Against the computer</p><button data-group="solo" class="cancel" style="flex:1 1 40%;order:0" type="button" data-mode="computer:1">I play White</button><button data-group="solo" class="cancel" style="flex:1 1 40%;order:0" type="button" data-mode="computer:-1">I play Black</button><p data-group="solo" style="flex-basis:100%;margin:0">With a friend on another device</p><button data-group="solo" class="cancel" style="flex:1 1 40%;order:0" type="button" data-mode="remote:1">I play White</button><button data-group="solo" class="cancel" style="flex:1 1 40%;order:0" type="button" data-mode="remote:-1">I play Black</button><button data-group="solo" class="cancel" style="flex-basis:100%;order:0" type="button" data-mode="two">2 players, this device</button><p data-group="net" style="flex-basis:100%;margin:0">Your opponent will be asked first</p><button data-group="net" class="cancel" style="flex:1 1 40%;order:0" type="button" data-mode="ask:w">I play White</button><button data-group="net" class="cancel" style="flex:1 1 40%;order:0" type="button" data-mode="ask:b">I play Black</button><button class="cancel" style="flex-basis:100%;order:0" type="button" data-mode="cancel">No</button></div></dialog>
 <dialog id="game-over" class="promotion"><div class="promotion-body"><h2 id="game-over-text"></h2><button id="game-over-new" class="cancel" type="button">New game</button><button id="game-over-close" autofocus class="cancel" type="button">View board</button></div></dialog>
 <dialog id="promotion" class="promotion" aria-labelledby="promotion-title">
   <div class="promotion-body">
@@ -609,6 +610,8 @@
   let clockRemaining={1:180000,"-1":180000}, clockLast=Date.now(), clockSnapshots=[{1:180000,"-1":180000}], clockInterval=null;
   let dragState=null, suppressClickUntil=0;
   let playerColor=1, net=null;
+  let shared=null; // position waiting to be played with someone on another device
+  const press=select=>{ for(const b of select.nextElementSibling?.children||[]) b.setAttribute("aria-pressed",b.dataset.value===select.value); };
   let viewPly=null; // null = live position, otherwise the move number being reviewed
   const reviewing=()=>viewPly!==null;
   const shownPly=()=>viewPly??states.length-1;
@@ -758,6 +761,7 @@
       if(!ended&&targets.includes(i)) {
         const marker=document.createElement("span"); marker.className=p==="."?"dot":"capture-ring"; btn.appendChild(marker);
       }
+      btn.dataset.i=i;
       btn.addEventListener("click",(event)=>{
         if(Date.now()<suppressClickUntil) { event.preventDefault(); return; }
         handleSquare(i);
@@ -815,8 +819,9 @@
     }
     const result=pgnResult(), mins=selectedMinutes();
     const tags={Event:"Casual game",Site:"Himchita Chess",Date:d.getFullYear()+"."+pad(d.getMonth()+1)+"."+pad(d.getDate()),Round:"-",White:white,Black:black,Result:result,TimeControl:mins===null?"-":String(mins*60)};
+    const first=fen(states[0]); if(first!==START_FEN) Object.assign(tags,{SetUp:"1",FEN:first});
     const head=Object.entries(tags).map(([k,v])=>"["+k+" \""+String(v).replace(/[\\"]/g,"\\$&")+"\"]").join("\n");
-    const tokens=moveRecords.map((r,i)=>(i%2===0?(i/2+1)+". ":"")+r.san).concat(result);
+    const tokens=moveRecords.map((r,i)=>(r.side===1?r.number+". ":i===0?r.number+"... ":"")+r.san).concat(result);
     const lines=[""];
     for(const t of tokens) {
       const i=lines.length-1;
@@ -857,13 +862,14 @@
   function renderMoves() {
     movesEl.innerHTML="";
     if(!moveRecords.length) movesEl.innerHTML='<div class="empty">No moves yet</div>';
-    for(let i=0;i<moveRecords.length;i+=2) {
+    const skip=states[0].t===-1?1:0; // Black moved first
+    for(let i=-skip;moveRecords.length&&i<moveRecords.length;i+=2) {
       const pair=document.createElement("div"); pair.className="move-pair";
-      pair.innerHTML='<span class="move-no">'+(Math.floor(i/2)+1)+'.</span>';
-      for(let j=i;j<i+2&&j<moveRecords.length;j++) {
+      pair.innerHTML='<span class="move-no">'+states[Math.max(0,i)].full+'.</span>'+(i<0?'<span class="move-no">…</span>':"");
+      for(let j=Math.max(0,i);j<i+2&&j<moveRecords.length;j++) {
         const b=document.createElement("button"); b.type="button"; b.textContent=moveRecords[j].san;
         if(j===shownPly()-1) b.setAttribute("aria-current","step");
-        b.addEventListener("click",()=>goTo(j+1));
+        b.addEventListener("click",()=>{ if(canReview()&&shownPly()===j+1&&(!net||net.ready)&&!gameStatus([shown()]).done) askFrom(); else goTo(j+1); });
         pair.appendChild(b);
       }
       movesEl.appendChild(pair);
@@ -940,7 +946,7 @@
     undoBtn.disabled=undoBlocked();
     renderClocks();
   }
-  function render() { renderActions(); renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); renderClocks(); }
+  function render() { queueMicrotask(renderAnalysis); renderActions(); renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); renderClocks(); }
   function playMove(m, source="human", dragged=false) {
     if(!m||isEnded()) return;
     const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],move:m,captured:captured==="."?"":captured};
@@ -1026,6 +1032,7 @@
     const d=dragState; dragState=null; clearDragVisual(d);
   });
   undoBtn.addEventListener("click",()=>{
+    if(canReview()&&moveRecords.length) { if(!analysis) analyse(); return; }
     updateClock();
     if(states.length<=1||computerThinking) return;
     if(net) { if(!undoBlocked()) request("undo:"+undoTo()); return; }
@@ -1077,6 +1084,11 @@
       states.length=keep+1; moveRecords.length=keep; clockSnapshots.length=keep+1;
       clockRemaining={...clockSnapshots[keep]}; clockLast=Date.now(); viewPly=null; selected=-1; pending=null; customMessage=""; render();
     }
+    else if(key.startsWith("from:")) {
+      // The key names the asker's colour; the other player takes the opposite one.
+      const [colour,position]=key.slice(5).split("|"), mine=asking!==null;
+      closeAsk(); playerColor=(colour==="w")===mine?1:-1; startRematch(false,parseFen(position));
+    }
     else { setTc(key); startRematch(false); }
   }
   askEl.addEventListener("cancel",e=>e.preventDefault());
@@ -1085,13 +1097,14 @@
     if(asking!==null) send({cancel:true}); else if(offered!==null) send({no:true});
     closeAsk();
   });
+  const isPosition=v=>{ if(!/^from:[wb]\|/.test(v)) return false; try { return !gameStatus([parseFen(v.slice(7))]).done; } catch { return false; } };
   function onRequest(d) {
-    const valid=v=>v==="draw"||/^undo:\d+$/.test(v)||[...timeControlEl.options].some(o=>o.value===String(v).replace(/^keep:/,""));
+    const valid=v=>isPosition(v)||v==="draw"||/^undo:\d+$/.test(v)||[...timeControlEl.options].some(o=>o.value===String(v).replace(/^keep:/,""));
     if("ask" in d&&valid(d.ask)) {
       if(asking===d.ask) { if(net.host) { send({go:d.ask}); go(d.ask); } return true; }
       if(asking!==null&&net.host) return true;
       asking=null; offered=d.ask; if(overEl.open) overEl.close(); if(resignEl.open) resignEl.close();
-      const what=d.ask.startsWith("keep:")?" wants to change the time to "+tcText(d.ask.slice(5))+" and keep this game.":d.ask==="draw"?" is offering a draw.":d.ask.startsWith("undo:")?" wants to undo their last move.":d.ask===appliedTc?" is asking for a rematch.":" wants to change the time to "+tcText(d.ask)+" and start a new game.";
+      const what=d.ask.startsWith("from:")?" wants to play from an earlier position. You would play "+(d.ask[5]==="w"?"Black":"White")+".":d.ask.startsWith("keep:")?" wants to change the time to "+tcText(d.ask.slice(5))+" and keep this game.":d.ask==="draw"?" is offering a draw.":d.ask.startsWith("undo:")?" wants to undo their last move.":d.ask===appliedTc?" is asking for a rematch.":" wants to change the time to "+tcText(d.ask)+" and start a new game.";
       showAsk(peer()+what+" Want to proceed?",true,"No");
     }
     else if("yes" in d) { if(asking!==null&&d.yes===asking) { send({go:asking}); go(asking); } }
@@ -1101,12 +1114,12 @@
     else return false;
     return true;
   }
-  function startRematch(randomiseColour=true) {
-    closeAsk(); appliedTc=timeControlEl.value;
+  function startRematch(randomiseColour=true,from=start) {
+    closeAsk(); appliedTc=timeControlEl.value; analysis=null; loadedPly=0; engine?.terminate(); engine=null;
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     if(computerEnabled()&&randomiseColour) playerColor=Math.random()<0.5?1:-1;
     else if(!computerEnabled()&&!net) playerColor=1;
-    states=[start]; moveRecords=[]; viewPly=null; selected=-1; pending=null; claimed=""; customMessage=""; computerThinking=false; resetClock(); render();
+    states=[from]; moveRecords=[]; viewPly=null; selected=-1; pending=null; claimed=""; customMessage=""; computerThinking=false; resetClock(); render();
     if(computerEnabled()&&computerTurn()) scheduleComputerMove();
   }
   let overSeen=false;
@@ -1152,15 +1165,119 @@
   document.getElementById("game-over-new").addEventListener("click",()=>{ overEl.close(); newGame(); });
   document.getElementById("game-over-close").addEventListener("click",()=>overEl.close());
 
+  let analysis=null, engine=null, loadedPly=0;
+  // In the Android app Stockfish runs natively; Dart relays the UCI lines.
+  const nativeEngine=()=>({postMessage:c=>post({t:"sf",cmd:c}), terminate:()=>post({t:"sf"})});
+  const canReview=()=>!!analysis||isEnded()||(loadedPly>0&&loadedPly===moveRecords.length);
+  const fen=q=>{ const rows=[]; for(let r=0;r<8;r++) { let row="",e=0; for(let c=0;c<8;c++) { const x=q.b[r*16+c]; if(x===".") e++; else { row+=(e||"")+x; e=0; } } rows.push(row+(e||"")); }
+    const c=["K","Q","k","q"].filter((_,i)=>q.c>>i&1).join("")||"-";
+    return rows.join("/")+(q.t===1?" w ":" b ")+c+" "+(q.ep<0?"-":squareName(q.ep))+" "+q.half+" "+q.full; };
+  const win=cp=>100/(1+Math.exp(-0.00368*cp));
+  function search(q) {
+    if(!legal(q).length) return Promise.resolve({cp:checked(q)?-10000:0});
+    return new Promise((done,fail)=>{
+      const pv={};
+      const timer=setTimeout(()=>fail("The engine did not answer."),30000);
+      engine.onerror=why=>{ clearTimeout(timer); fail(why); };
+      engine.onmessage=e=>{ const line=String(e.data), m=line.match(/multipv (\d) .*?score (cp|mate) (-?\d+).* pv (\S+)/);
+        if(m) pv[m[1]]={cp:m[2]==="cp"?+m[3]:(+m[3]>0?10000:-10000),move:m[4]};
+        else if(line.startsWith("bestmove")) { clearTimeout(timer); done({...pv[1],second:pv[2]?.cp}); } };
+      engine.postMessage("position fen "+fen(q)); engine.postMessage("go movetime 400");
+    });
+  }
+  // Material (in pawns) that the side to move can win by trading on one square.
+  const WORTH={p:1,n:3,b:3,r:5,q:9,k:100};
+  function exchange(q,sq) {
+    if(q.b[sq]===".") return 0;
+    const value=m=>WORTH[q.b[m[0]].toLowerCase()];
+    const take=legal(q).filter(m=>m[1]===sq).sort((a,b)=>value(a)-value(b))[0];
+    return take?Math.max(0,WORTH[q.b[sq].toLowerCase()]-exchange(applyMove(q,take),sq)):0;
+  }
+  // A move offers a sacrifice if it newly lets the opponent win a piece (not a pawn), net of what the move took.
+  function sacrifices(q,m) {
+    const next=applyMove(q,m), taken=m[3]==="ep"?1:WORTH[q.b[m[1]].toLowerCase()]||0;
+    const idle={...q,t:-q.t,ep:-1}; // as if it were the opponent's turn before the move
+    return next.b.some((p,sq)=>{
+      if(side(p)!==q.t||!["n","b","r","q"].includes(p.toLowerCase())) return false;
+      const was=sq===m[1]?m[0]:sq;
+      return exchange(idle,was)<2&&exchange(next,sq)-taken>=1;
+    });
+  }
+  // Brilliant: a sound sacrifice. Great: the only move that holds the result.
+  function classify(q,previous,rec,before,after) {
+    const m=rec.move, played=moveKey(m), best=played===before.move;
+    const now=win(-after.cp), loss=win(before.cp)-now;
+    const other=best?before.second:before.cp; // the best the player could do without this move
+    if(loss<2&&other!==undefined&&now>=45&&win(other)<90&&sacrifices(q,m)) return "Brilliant !!";
+    const recapture=previous&&previous.captured&&rec.captured&&previous.to===rec.to;
+    if(best&&!recapture&&before.second!==undefined&&win(before.cp)-win(before.second)>15) return "Great !";
+    return best?"Best ★":loss<2?"Excellent":loss<5?"Good":loss<10?"Inaccuracy ?!":loss<20?"Mistake ?":"Blunder ??";
+  }
+  async function analyse() {
+    const job=analysis={moves:[],progress:"Loading Stockfish…"}, list=states.slice(), recs=moveRecords.slice(); render();
+    try {
+      engine?.terminate(); engine=window.app?nativeEngine():new Worker("stockfish-19-lite-single.js");
+      engine.postMessage("setoption name MultiPV value 2");
+      let before=await search(list[0]);
+      for(let i=0;i<recs.length;i++) {
+        const after=await search(list[i+1]); if(analysis!==job) return;
+        const m=recs[i].move, played=squareName(m[0])+squareName(m[1])+(m[2]||"").toLowerCase();
+        const label=classify(list[i],recs[i-1],recs[i],before,after);
+        job.moves.push({label,best:before.move,played,white:list[i+1].t===1?after.cp:-after.cp});
+        before=after; job.progress="Analysing "+(i+1)+"/"+recs.length+"…"; render();
+      }
+      job.progress=""; render();
+    } catch(why) { if(analysis===job) { analysis=null; render(); document.getElementById("status").textContent="Stockfish could not start here."+(typeof why==="string"?" "+why:""); } }
+  }
+  function renderAnalysis() {
+    const review=canReview()&&moveRecords.length>0;
+    undoBtn.querySelector("span").textContent=review?"Analyse":"Undo";
+    if(review) undoBtn.disabled=!!analysis;
+    const a=analysis?.moves[shownPly()-1];
+    if(!analysis) return;
+    const ev=a?(Math.abs(a.white)>=10000?(a.white>0?"White mates":"Black mates"):(a.white>0?"+":"")+(a.white/100).toFixed(1)):"";
+    document.getElementById("status").textContent=a?moveRecords[shownPly()-1].san+": "+a.label+" ("+ev+")":analysis.progress||"Step through the moves";
+    if(!a) return;
+    const at=name=>{ const b=boardEl.querySelector('[data-i="'+squareIndex(name)+'"]'); return [b.offsetLeft+b.offsetWidth/2,b.offsetTop+b.offsetHeight/2]; };
+    const arrow=(mv,color)=>{ if(!mv) return ""; const [x,y]=at(mv.slice(0,2)), [u,v]=at(mv.slice(2,4)), g=Math.atan2(v-y,u-x), h=boardEl.clientWidth/28;
+      const pt=d=>(u-h*Math.cos(g+d))+","+(v-h*Math.sin(g+d));
+      return '<g stroke="'+color+'" fill="'+color+'" opacity=".8"><path d="M'+x+" "+y+"L"+(u-h*.7*Math.cos(g))+" "+(v-h*.7*Math.sin(g))+'" stroke-width="'+h/2.5+'"/><polygon points="'+u+","+v+" "+pt(.5)+" "+pt(-.5)+'"/></g>'; };
+    boardEl.style.position="relative";
+    boardEl.insertAdjacentHTML("beforeend",'<svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'+(a.best===a.played?"":arrow(a.played,"#f97316"))+arrow(a.best,"#16a34a")+'</svg>');
+  }
+
+  // Start a new game from the position on screen.
+  const fromEl=document.getElementById("from-here");
+  function askFrom() {
+    for(const el of fromEl.querySelectorAll("[data-group]")) el.style.display=(el.dataset.group==="net")===!!net?"":"none";
+    fromEl.showModal();
+  }
+  function playFrom(choice) {
+    const q=shown(), [mode,colour]=choice.split(":"); fromEl.close(); if(mode==="cancel") return;
+    if(mode==="ask") { request("from:"+colour+"|"+fen(q)); return; }
+    if(net) return; // connected while the dialog was open
+    opponentEl.value=mode==="computer"?"computer":"human"; press(opponentEl);
+    if(mode==="computer") playerColor=Number(colour);
+    if(mode==="remote") {
+      shared={position:q,host:Number(colour)};
+      if(playEl.value==="local") { playEl.value="online"; press(playEl); }
+    } else { shared=null; if(mode==="two") { playEl.value="local"; press(playEl); } }
+    startRematch(false,q); netUI();
+    if(mode==="remote"&&document.getElementById("drawer").inert) document.getElementById("open-settings").click();
+  }
+  for(const b of fromEl.querySelectorAll("button")) b.addEventListener("click",()=>playFrom(b.dataset.mode));
+
   function loadPGN(text) {
     if(net||moveRecords.length) return;
     const fail=()=>{ customMessage="Could not load that file. Choose a PGN of a standard game."; renderStatus(); };
-    if(/\[FEN /.test(text)) return fail();
+    let first=start;
+    const tag=String(text).match(/\[FEN\s+"([^"]*)"\]/);
+    if(tag) { try { first=parseFen(tag[1]); } catch { return fail(); } }
     let body=String(text).replace(/^\s*\[.*\]\s*$/gm," ").replace(/\{[^}]*\}|;.*$/gm," ");
     while(/\([^()]*\)/.test(body)) body=body.replace(/\([^()]*\)/g," ");
     const tokens=body.replace(/\d+\.+|\$\d+|1-0|0-1|1\/2-1\/2|\*/g," ").split(/\s+/).filter(Boolean);
     const clean=t=>t.replace(/[+#!?]/g,"").replace(/0/g,"O");
-    const list=[start], records=[];
+    const list=[first], records=[];
     for(const token of tokens) {
       const s=list[list.length-1], m=legal(s).find(x=>clean(san(s,x))===clean(token));
       if(!m) return fail();
@@ -1173,10 +1290,11 @@
     if(computerEnabled()) playerColor=current().t;
     viewPly=null; selected=-1; pending=null; claimed=""; customMessage=""; computerThinking=false;
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
-    overSeen=true; render();
+    overSeen=true; loadedPly=records.length; render();
   }
 
   opponentEl.addEventListener("change",()=>{
+    shared=null; netUI();
     orientationSettingEl.style.display=computerEnabled()?"none":"block";
     difficultySettingEl.style.display=computerEnabled()?"block":"none";
     startRematch(true);
@@ -1327,15 +1445,18 @@
     show(orientationSettingEl,two&&!net&&playEl.value==="local");
     show(difficultySettingEl,computerEnabled());
   }
-  playEl.addEventListener("change",()=>{ notice=""; netUI(); startRematch(false); });
+  playEl.addEventListener("change",()=>{ notice=""; if(playEl.value==="local") shared=null; startRematch(false,shared?.position); netUI(); });
   function netUI(found={}) {
     netEl.innerHTML="";
     syncSetup();
     if(!net) {
       const kind=playEl.value;
       if(kind!=="local") {
-        const start=host=>{ notice=""; net={kind,host,ready:false}; startRematch(false); netUI(); if(kind==="nearby"||host) post({t:"start",kind,host,name:myName()}); };
-        row(button("Host game",()=>start(true)),button("Join game",()=>start(false)));
+        const start=host=>{ notice=""; net={kind,host,ready:false}; startRematch(false,shared?.position); netUI(); if(kind==="nearby"||host) post({t:"start",kind,host,name:myName()}); };
+        if(shared) {
+          const p=document.createElement("p"); p.textContent="Host to share this position. You play "+(shared.host===1?"White":"Black")+"; your friend joins as usual."; netEl.appendChild(p);
+          row(button("Host game",()=>start(true)),button("Cancel",()=>{ shared=null; startRematch(false); netUI(); }));
+        } else row(button("Host game",()=>start(true)),button("Join game",()=>start(false)));
       }
       if(notice) { const p=document.createElement("p"); p.setAttribute("role","status"); p.textContent=notice; netEl.appendChild(p); }
       return;
@@ -1439,10 +1560,12 @@
 
   window.net={
     pgn(text) { loadPGN(text); },
+    sf(line) { engine?.onmessage?.({data:line}); },
+    sfError(why) { engine?.onerror?.(why); },
     code(c) { if(net) { net.code=c; netUI(); } },
     found(f) { if(net&&!net.ready) netUI(f); },
-    ready(host) { if(!net) return; net.ready=true; playerColor=host?1:-1; startRematch(false); netUI(); document.getElementById("close-settings").click(); send({name:myName()}); if(host) send({tc:timeControlEl.value}); },
-    lost(reason="Disconnected.") { if(!net) return; net=null; notice=reason; playerColor=1; restore("time-control",timeControlEl); for(const x of timeControlEl.nextElementSibling.children) x.setAttribute("aria-pressed",x.dataset.value===timeControlEl.value); startRematch(false); netUI(); if(reason&&document.getElementById("drawer").inert) document.getElementById("open-settings").click(); },
+    ready(host) { if(!net) return; net.ready=true; const give=host?shared:null; shared=null; playerColor=give?give.host:host?1:-1; startRematch(false,give?.position); netUI(); document.getElementById("close-settings").click(); send({name:myName()}); if(host) send({tc:timeControlEl.value}); if(give) send({position:fen(give.position),white:give.host===-1}); },
+    lost(reason="Disconnected.") { if(!net) return; net=null; shared=null; notice=reason; playerColor=1; restore("time-control",timeControlEl); for(const x of timeControlEl.nextElementSibling.children) x.setAttribute("aria-pressed",x.dataset.value===timeControlEl.value); startRematch(false); netUI(); if(reason&&document.getElementById("drawer").inert) document.getElementById("open-settings").click(); },
     data(text) {
       if(!net) return;
       let d; try { d=JSON.parse(text); } catch { return; }
@@ -1455,6 +1578,9 @@
         timeControlEl.value=d.tc;
         for(const b of timeControlEl.nextElementSibling.children) b.setAttribute("aria-pressed",b.dataset.value===d.tc);
         startRematch(false);
+      } else if(typeof d.position==="string") {
+        if(net.host||moveRecords.length||!isPosition("from:w|"+d.position)) return;
+        playerColor=d.white?1:-1; startRematch(false,parseFen(d.position));
       } else if(d.end) { claimed=d.end; selected=-1; pending=null; render(); }
       else if(d.n===states.length-1&&current().t!==playerColor) {
         const m=currentLegal().find(x=>moveKey(x)===d.m);
