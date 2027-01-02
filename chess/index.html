@@ -326,6 +326,14 @@
   .tool:disabled { opacity:.35; cursor:not-allowed; }
   #nav-live:not(:disabled), #nav-live:not(:disabled) span { color:var(--accent); }
   [data-theme="light"] .toolbar { box-shadow:0 1px 3px #17202f1f; }
+  .check-ring { border-color:#f97316; box-shadow:0 0 0 3px rgba(255,255,255,.78),0 0 18px rgba(249,115,22,.8); }
+  .square.in-check { box-shadow:inset 0 0 0 100px rgba(249,115,22,.55)!important; animation:none; }
+  .check-badge.check { background:#ea580c; border-radius:50%; }
+  .check-badge.mate,.check-badge.resign,.check-badge.time { background:#b91c1c; border-radius:18%; }
+  .square.drawn { box-shadow:inset 0 0 0 4px #15803d, inset 0 0 0 100px rgba(34,197,94,.55); }
+  .check-badge.draw { background:#15803d; border-radius:50%; }
+  .check-badge.stale { background:#15803d; border-radius:0; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
+  .toolbar { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 </style>
 </head>
 <body>
@@ -371,6 +379,7 @@
         </div>
         <div class="toolbar" role="group" aria-label="Game actions">
           <button id="undo" class="tool" type="button" title="Undo move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 015 5"/></svg><span>Undo</span></button>
+          <button id="offer-draw" class="tool" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg><span>Offer draw</span></button>
           <button id="restart" class="tool" type="button" title="Rematch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New game</span></button>
           <button id="copy-pgn" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Copy PGN</span></button>
           <button id="export-pgn" class="tool" type="button" aria-label="Export PGN"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5l5 5 5-5M5 20h14"/></svg><span>Export</span></button>
@@ -380,6 +389,10 @@
   </section>
 </main>
 <div id="scrim" class="scrim"></div>
+<dialog id="resign" class="promotion"><div class="promotion-body"><h2>Do you want to resign from the game?</h2><button id="resign-yes" class="cancel" type="button">Yes</button><button id="resign-no" class="cancel" type="button">No</button></div></dialog>
+<dialog id="ask" class="promotion"><div class="promotion-body"><h2 id="ask-text"></h2><button id="ask-yes" class="cancel" type="button">Yes</button><button id="ask-no" class="cancel" type="button">No</button></div></dialog>
+<dialog id="tc-dialog" class="promotion"><div class="promotion-body"><h2 id="tc-text"></h2><button id="tc-keep" class="cancel" type="button">Keep this game</button><button id="tc-restart" class="cancel" type="button">Restart</button><button id="tc-cancel" class="cancel" type="button">Cancel</button></div></dialog>
+<dialog id="game-over" class="promotion"><div class="promotion-body"><h2 id="game-over-text"></h2><button id="game-over-new" class="cancel" type="button">New game</button><button id="game-over-close" class="cancel" type="button">View board</button></div></dialog>
 <dialog id="promotion" class="promotion" aria-labelledby="promotion-title">
   <div class="promotion-body">
     <h2 id="promotion-title">Promote pawn to</h2>
@@ -736,14 +749,15 @@
   function kingSigns() {
     const ply=shownPly(), s=states[ply], atEnd=ply===states.length-1;
     const king=color=>s.b.indexOf(color===1?"K":"k"), out={};
-    const draw=()=>{ for(const c of [1,-1]) out[king(c)]={square:"drawn",kind:"draw",text:"½",label:"draw"}; return out; };
+    const draw=(kind="draw",text="½",label="draw")=>{ for(const c of [1,-1]) out[king(c)]={square:"drawn",kind,text,label}; return out; };
     if(atEnd&&claimed) {
-      if(!claimed.startsWith("Time out")) return draw();
-      out[king(claimed.includes("White")?1:-1)]={square:"mated",kind:"time",text:"⏱\uFE0E",label:"lost on time"};
+      const resigned=claimed.includes("resigned");
+      if(!resigned&&!claimed.startsWith("Time out")) return draw();
+      out[king((resigned?claimed.startsWith("White"):claimed.includes("White"))?1:-1)]=resigned?{square:"mated",kind:"resign",text:"⚑",label:"resigned"}:{square:"mated",kind:"time",text:"⏱\uFE0E",label:"lost on time"};
       return out;
     }
     const st=gameStatus(states.slice(0,ply+1)), check=checked(s);
-    if(st.done&&!(check&&!legal(s).length)) return draw();
+    if(st.done&&!(check&&!legal(s).length)) return legal(s).length?draw():draw("stale","=","stalemate");
     if(check) out[king(s.t)]=st.done?{square:"mated",kind:"mate",text:"#",label:"checkmate"}:{square:"in-check",kind:"check",text:"+",label:"king in check"};
     return out;
   }
@@ -765,6 +779,7 @@
   });
 
   function pgnResult() {
+    if(claimed.includes("resigned")) return claimed.startsWith("White")?"0-1":"1-0";
     if(claimed) return claimed.startsWith("Time out")?(claimed.includes("White")?"0-1":"1-0"):"1/2-1/2";
     const st=gameStatus(states), s=current();
     if(!st.done) return "*";
@@ -805,6 +820,11 @@
     clearTimeout(copyTimer); copyTimer=setTimeout(()=>copyBtn.querySelector("span").textContent="Copy PGN",1600);
   });
   exportBtn.addEventListener("click",()=>{
+    if(!moveRecords.length) {
+      if(window.app) { post({t:"import"}); return; }
+      const f=document.createElement("input"); f.type="file"; f.accept=".pgn,text/plain";
+      f.onchange=()=>f.files[0]?.text().then(loadPGN); f.click(); return;
+    }
     const text=buildPGN(), d=new Date(), pad=n=>String(n).padStart(2,"0");
     const name="chess-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes())+".pgn";
     if(window.app) { post({t:"export",name,d:text}); return; }
@@ -832,7 +852,7 @@
     movesEl.scrollLeft=active?active.offsetLeft-(movesEl.clientWidth-active.offsetWidth)/2:0;
     for(const id of ["nav-first","nav-prev"]) document.getElementById(id).disabled=shownPly()===0;
     for(const id of ["nav-next","nav-live"]) document.getElementById(id).disabled=!reviewing();
-    copyBtn.disabled=exportBtn.disabled=!moveRecords.length;
+    copyBtn.disabled=!moveRecords.length;
     countEl.textContent="";
     // Nothing to review before the first move.
     document.querySelector(".review-bar").hidden=!moveRecords.length;
@@ -842,7 +862,7 @@
     statusEl.textContent=claimed||st.text;
     if(reviewing()) { statusEl.textContent="Reviewing move "+shownPly()+" of "+(states.length-1)+""; messageEl.textContent="Looking at an earlier position."; }
     else if(computerThinking) { statusEl.textContent="Computer thinking…"; messageEl.textContent="The computer is calculating a legal move."; }
-    else if(claimed) messageEl.textContent="The game has ended by draw claim.";
+    else if(claimed) messageEl.textContent="The game is over.";
     else if(st.done) messageEl.textContent="Start a new game to play again.";
     else if(pending) messageEl.textContent="Select the piece you want your pawn to become.";
     else if(checked(current())) messageEl.textContent=(current().t===1?"White":"Black")+" king is in check! Escape, block the attack, or capture the attacking piece.";
@@ -850,7 +870,7 @@
     else if(st.claim) messageEl.textContent="A draw may be claimed by the "+(current().t===1?"White":"Black")+" player under the "+st.claim+".";
     else if(computerEnabled()) messageEl.textContent="You are "+playerColorName()+". Select a piece, then a highlighted square to move.";
     else messageEl.textContent="Click a piece and destination, or drag a piece onto a square.";
-    undoBtn.disabled=!!net||states.length===1||computerThinking||reviewing();
+    undoBtn.disabled=undoBlocked();
     claimBtn.style.display=st.claim&&!st.done&&!claimed&&!blocked()&&!reviewing()?"inline-block":"none";
   }
   function renderPromotion() {
@@ -895,10 +915,10 @@
       if(advantage>0) { const score=document.createElement("span"); score.textContent=" +"+advantage; el.appendChild(score); }
     };
     fill("opponent-captured",topSide); fill("your-captured",bottomSide);
-    document.getElementById("undo").disabled=!!net||states.length===1||computerThinking||reviewing();
+    undoBtn.disabled=undoBlocked();
     renderClocks();
   }
-  function render() { renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); renderClocks(); }
+  function render() { renderActions(); renderBoard(); renderMoves(); renderStatus(); renderPromotion(); renderPlayers(); renderClocks(); }
   function playMove(m, source="human", dragged=false) {
     if(!m||isEnded()) return;
     const s=current(), notation=san(s,m), captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]], label={san:notation,side:s.t,number:s.full,from:m[0],to:m[1],move:m,captured:captured==="."?"":captured};
@@ -986,6 +1006,7 @@
   undoBtn.addEventListener("click",()=>{
     updateClock();
     if(states.length<=1||computerThinking) return;
+    if(net) { if(!undoBlocked()) request("undo:"+undoTo()); return; }
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     // In computer mode, undo a completed human/computer pair together.
     // If the computer made the opening move, a single undo returns to the initial position.
@@ -994,25 +1015,156 @@
     clockRemaining={...clockSnapshots[clockSnapshots.length-1]}; clockLast=Date.now();
     computerThinking=false; selected=-1; pending=null; claimed=""; customMessage=""; render();
   });
+  // Connected games restart only when both players agree: ask, answer, then go.
+  let appliedTc=timeControlEl.value, asking=null, offered=null;
+  const askEl=document.getElementById("ask"), askYes=document.getElementById("ask-yes"), askNo=document.getElementById("ask-no");
+  const peer=()=>net?.peerName||"Opponent";
+  const tcText=v=>v==="none"?"no time limit":v+" min";
+  const setTc=v=>{ timeControlEl.value=v; try { localStorage.setItem("chess.time-control",v); } catch {} for(const b of timeControlEl.nextElementSibling?.children||[]) b.setAttribute("aria-pressed",b.dataset.value===v); };
+  const closeAsk=()=>{ asking=offered=null; if(askEl.open) askEl.close(); };
+  function showAsk(text,yes,no) {
+    document.getElementById("ask-text").textContent=text;
+    askYes.style.display=yes?"":"none"; askYes.textContent="Yes"; askNo.textContent=no;
+    if(!askEl.open) askEl.showModal();
+  }
+  function request(tc) {
+    if(!net?.ready) return;
+    asking=tc; send({ask:tc}); showAsk("Waiting for "+peer()+" to answer…",false,"Cancel");
+  }
+  // Keeping the game gives or takes the difference between the old and new time.
+  function keepTime(tc) {
+    updateClock(); const old=initialClock(); setTc(tc); appliedTc=tc; const next=initialClock();
+    const shift=c=>{ for(const k of [1,-1]) c[k]=next===null?0:old===null?next:Math.max(10000,c[k]+next-old); };
+    shift(clockRemaining); clockSnapshots.forEach(shift); clockLast=Date.now(); render();
+  }
+  const tcEl=document.getElementById("tc-dialog"); let wantedTc=null;
+  function chooseTime(keep) {
+    const tc=wantedTc; tcEl.close(); if(tc===null) return;
+    const live=keep&&!isEnded();
+    if(net) request(live?"keep:"+tc:tc); else if(live) keepTime(tc); else { setTc(tc); startRematch(false); }
+  }
+  document.getElementById("tc-keep").addEventListener("click",()=>chooseTime(true));
+  document.getElementById("tc-restart").addEventListener("click",()=>chooseTime(false));
+  document.getElementById("tc-cancel").addEventListener("click",()=>tcEl.close());
+  function go(key) {
+    if(key.startsWith("keep:")) { closeAsk(); if(!isEnded()) keepTime(key.slice(5)); return; }
+    if(key==="draw") { closeAsk(); if(!isEnded()) { claimed="Draw agreed."; viewPly=null; selected=-1; pending=null; render(); } }
+    else if(key.startsWith("undo:")) {
+      const keep=Number(key.slice(5)); closeAsk();
+      if(isEnded()||keep>=moveRecords.length) return;
+      states.length=keep+1; moveRecords.length=keep; clockSnapshots.length=keep+1;
+      clockRemaining={...clockSnapshots[keep]}; clockLast=Date.now(); viewPly=null; selected=-1; pending=null; customMessage=""; render();
+    }
+    else { setTc(key); startRematch(false); }
+  }
+  askEl.addEventListener("cancel",e=>e.preventDefault());
+  askYes.addEventListener("click",()=>{ send({yes:offered}); showAsk("Starting…",false,"Cancel"); });
+  askNo.addEventListener("click",()=>{
+    if(asking!==null) send({cancel:true}); else if(offered!==null) send({no:true});
+    closeAsk();
+  });
+  function onRequest(d) {
+    const valid=v=>v==="draw"||/^undo:\d+$/.test(v)||[...timeControlEl.options].some(o=>o.value===String(v).replace(/^keep:/,""));
+    if("ask" in d&&valid(d.ask)) {
+      if(asking===d.ask) { if(net.host) { send({go:d.ask}); go(d.ask); } return true; }
+      if(asking!==null&&net.host) return true;
+      asking=null; offered=d.ask; if(overEl.open) overEl.close(); if(resignEl.open) resignEl.close();
+      const what=d.ask.startsWith("keep:")?" wants to change the time to "+tcText(d.ask.slice(5))+" and keep this game.":d.ask==="draw"?" is offering a draw.":d.ask.startsWith("undo:")?" wants to undo their last move.":d.ask===appliedTc?" is asking for a rematch.":" wants to change the time to "+tcText(d.ask)+" and start a new game.";
+      showAsk(peer()+what+" Want to proceed?",true,"No");
+    }
+    else if("yes" in d) { if(asking!==null&&d.yes===asking) { send({go:asking}); go(asking); } }
+    else if("go" in d) { if(offered!==null&&d.go===offered) go(offered); }
+    else if(d.no) { if(asking!==null) { asking=null; showAsk(peer()+" said no.",false,"OK"); } }
+    else if(d.cancel) { if(offered!==null) closeAsk(); }
+    else return false;
+    return true;
+  }
   function startRematch(randomiseColour=true) {
+    closeAsk(); appliedTc=timeControlEl.value;
     if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
     if(computerEnabled()&&randomiseColour) playerColor=Math.random()<0.5?1:-1;
     else if(!computerEnabled()&&!net) playerColor=1;
     states=[start]; moveRecords=[]; viewPly=null; selected=-1; pending=null; claimed=""; customMessage=""; computerThinking=false; resetClock(); render();
     if(computerEnabled()&&computerTurn()) scheduleComputerMove();
   }
-  let armed=0;
-  const label=restartBtn.querySelector("span"), disarm=()=>{ clearTimeout(armed); armed=0; label.textContent="New game"; };
+  let overSeen=false;
+  const label=restartBtn.querySelector("span"), overEl=document.getElementById("game-over"), resignEl=document.getElementById("resign");
+  function newGame() { if(net) { request(appliedTc); return; } startRematch(true); }
+  function resign() {
+    const loser=computerEnabled()||net?playerColor:current().t;
+    if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; } computerThinking=false;
+    claimed=(loser===1?"White resigned — Black":"Black resigned — White")+" wins.";
+    send({end:claimed}); viewPly=null; selected=-1; pending=null; render();
+  }
+  const drawBtn=document.getElementById("offer-draw");
+  drawBtn.addEventListener("click",()=>{ if(!isEnded()&&moveRecords.length) request("draw"); });
+  // Online, undo takes the game back to the asker's own last turn.
+  const undoTo=()=>moveRecords.length-(current().t===playerColor?2:1);
+  function undoBlocked() {
+    if(computerThinking||reviewing()||!moveRecords.length) return true;
+    return !!net&&(!net.ready||isEnded()||undoTo()<0);
+  }
+  function renderActions() {
+    const over=isEnded(), started=moveRecords.length>0;
+    const pendingKey=String(asking??offered??"");
+    if(over&&(pendingKey==="draw"||pendingKey.startsWith("keep:")||pendingKey.startsWith("undo:"))) closeAsk();
+    drawBtn.style.display=net?.ready?"":"none"; drawBtn.disabled=over||!started;
+    if((over||!started)&&resignEl.open) resignEl.close();
+    label.textContent=over?"New game":"Resign";
+    restartBtn.title=label.textContent;
+    restartBtn.querySelector("path").setAttribute("d",over?"M12 5v14M5 12h14":"M5 21V4h13l-3 4 3 4H5");
+    restartBtn.disabled=!over&&(!started||(!!net&&!net.ready));
+    exportBtn.querySelector("span").textContent=started?"Export":"Load PGN";
+    exportBtn.setAttribute("aria-label",started?"Export PGN":"Load PGN");
+    exportBtn.querySelector("path").setAttribute("d",started?"M12 4v11m-5-5l5 5 5-5M5 20h14":"M12 15V4M7 9l5-5 5 5M5 20h14");
+    exportBtn.disabled=!started&&!!net;
+    if(!over) { overSeen=false; if(overEl.open) overEl.close(); }
+    else if(!overSeen) { overSeen=true; document.getElementById("game-over-text").textContent=claimed||gameStatus(states).text; overEl.showModal(); }
+  }
   restartBtn.addEventListener("click",()=>{
-    if(moveRecords.length&&!isEnded()&&!armed) { label.textContent="Tap again"; armed=setTimeout(disarm,2500); return; }
-    disarm(); if(net&&!net.ready) return; startRematch(true); send({tc:timeControlEl.value});
+    if(isEnded()) { newGame(); return; }
+    resignEl.showModal();
   });
+  document.getElementById("resign-yes").addEventListener("click",()=>{ resignEl.close(); if(!isEnded()&&moveRecords.length) resign(); });
+  document.getElementById("resign-no").addEventListener("click",()=>resignEl.close());
+  document.getElementById("game-over-new").addEventListener("click",()=>{ overEl.close(); newGame(); });
+  document.getElementById("game-over-close").addEventListener("click",()=>overEl.close());
+
+  function loadPGN(text) {
+    if(net||moveRecords.length) return;
+    const fail=()=>{ customMessage="Could not load that file. Choose a PGN of a standard game."; renderStatus(); };
+    if(/\[FEN /.test(text)) return fail();
+    let body=String(text).replace(/^\s*\[.*\]\s*$/gm," ").replace(/\{[^}]*\}|;.*$/gm," ");
+    while(/\([^()]*\)/.test(body)) body=body.replace(/\([^()]*\)/g," ");
+    const tokens=body.replace(/\d+\.+|\$\d+|1-0|0-1|1\/2-1\/2|\*/g," ").split(/\s+/).filter(Boolean);
+    const clean=t=>t.replace(/[+#!?]/g,"").replace(/0/g,"O");
+    const list=[start], records=[];
+    for(const token of tokens) {
+      const s=list[list.length-1], m=legal(s).find(x=>clean(san(s,x))===clean(token));
+      if(!m) return fail();
+      const captured=m[3]==="ep"?(s.t===1?"p":"P"):s.b[m[1]];
+      records.push({san:san(s,m),side:s.t,number:s.full,from:m[0],to:m[1],move:m,captured:captured==="."?"":captured});
+      list.push(applyMove(s,m));
+    }
+    if(!records.length) return fail();
+    resetClock(); states=list; moveRecords=records; clockSnapshots=list.map(()=>({...clockRemaining}));
+    if(computerEnabled()) playerColor=current().t;
+    viewPly=null; selected=-1; pending=null; claimed=""; customMessage=""; computerThinking=false;
+    if(computerTimer) { clearTimeout(computerTimer); computerTimer=null; }
+    overSeen=true; render();
+  }
+
   opponentEl.addEventListener("change",()=>{
     orientationSettingEl.style.display=computerEnabled()?"none":"block";
     difficultySettingEl.style.display=computerEnabled()?"block":"none";
     startRematch(true);
   });
-  timeControlEl.addEventListener("change",()=>{startRematch(false);send({tc:timeControlEl.value});});
+  timeControlEl.addEventListener("change",()=>{
+    const wanted=timeControlEl.value;
+    if((!net||net.ready)&&moveRecords.length&&!isEnded()) { setTc(appliedTc); wantedTc=wanted; document.getElementById("tc-text").textContent="Change the time to "+tcText(wanted)+"?"; tcEl.showModal(); return; }
+    if(net?.ready) { setTc(appliedTc); request(wanted); return; }
+    startRematch(false);
+  });
   orientationEl.addEventListener("change",()=>{renderBoard();renderPlayers();});
   claimBtn.addEventListener("click",()=>{
     const st=gameStatus(states);
@@ -1176,7 +1328,7 @@
     }
     for(const [id,name] of Object.entries(found)) row(button(name,()=>post({t:"pick",id})));
     if(!net.ready&&net.code) row(button(net.code+" ⧉",()=>post({t:"copy",d:net.code})));
-    else if(!net.ready&&(net.host||net.kind==="nearby")&&!Object.keys(found).length) row(button("…",null));
+    else if(!net.ready&&(net.host||net.kind==="nearby")&&!Object.keys(found).length) row(button(net.kind!=="nearby"?"…":net.host?"Waiting for opponent…":"Searching for host…",null));
     row(button("Leave",()=>{ post({t:"leave"}); window.net.lost(""); }));
   }
 
@@ -1264,6 +1416,7 @@
   window.addEventListener("pagehide",()=>{ if(net) { webLink({t:"leave"}); window.net.lost(""); } });
 
   window.net={
+    pgn(text) { loadPGN(text); },
     code(c) { if(net) { net.code=c; netUI(); } },
     found(f) { if(net&&!net.ready) netUI(f); },
     ready(host) { if(!net) return; net.ready=true; playerColor=host?1:-1; startRematch(false); netUI(); document.getElementById("close-settings").click(); send({name:myName()}); if(host) send({tc:timeControlEl.value}); },
@@ -1273,8 +1426,9 @@
       let d; try { d=JSON.parse(text); } catch { return; }
       if(!d||typeof d!=="object") return;
       if(typeof d.name==="string") { net.peerName=d.name.trim().slice(0,20); renderPlayers(); return; }
-      if(!net.ready) return;
+      if(!net.ready||onRequest(d)) return;
       if("tc" in d) {
+        if(moveRecords.length) return;
         if(![...timeControlEl.options].some(o=>o.value===d.tc)) return;
         timeControlEl.value=d.tc;
         for(const b of timeControlEl.nextElementSibling.children) b.setAttribute("aria-pressed",b.dataset.value===d.tc);
