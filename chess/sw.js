@@ -1,4 +1,4 @@
-const CACHE_NAME = 'himchita-chess-v24';
+const CACHE_NAME = 'himchita-chess-v25';
 const APP_FILES = ['./','./index.html','./stockfish-19-lite-single.js','./stockfish-19-lite-single.wasm','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_FILES)));
